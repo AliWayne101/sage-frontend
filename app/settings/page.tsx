@@ -54,7 +54,10 @@ const Settings = () => {
 
         try {
             if (!userData) return;
-            const updatedUser = await updateUser(userData);
+            const updatedUser = await updateUser({
+                ...userData,
+                SecondarySymbol: secondarySymbolEnabled ? userData.SecondarySymbol : "",
+            });
             if (!updatedUser) {
                 setErrorMessage('Failed to save settings to backend');
                 return;
