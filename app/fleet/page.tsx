@@ -11,6 +11,9 @@ import { getBotStats, getOverallRealizedProfit } from '../actions/trades.actions
 import { server } from '../actions/server.actions';
 import { deleteAPIKey, getAllUsers, updateKillSwich } from '../actions/user.actions';
 
+//under development
+//Active trade can be undefined too but its hardcoded
+
 const Fleet = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [actionMessage, setActionMessage] = useState<string | null>(null);
