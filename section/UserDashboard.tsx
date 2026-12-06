@@ -1098,14 +1098,14 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                                     </span>
                                                 </td>
                                                 <td className="py-3 px-3 text-right text-zinc-300 font-mono">
-                                                    {(((t.realizedProfit) / (t.notional ?? t.isolatedWallet)) * 100) > 0 ? "+" : "-"}{((Math.abs(t.realizedProfit) / (t.notional ?? t.isolatedWallet)) * 100).toFixed(2)}%
+                                                    {(((t.realizedProfit) / (t.notional ?? t.isolatedWallet)) * 100) > 0 ? "+" : ""}{((Math.abs(t.realizedProfit) / (t.notional ?? t.isolatedWallet)) * 100).toFixed(2)}%
                                                 </td>
                                                 <td className="py-3 px-3 text-right text-zinc-400 font-mono">
                                                     {t.quantity}
                                                 </td>
                                                 <td className="py-3 px-3 text-right font-semibold font-mono">
                                                     <span className={t.realizedProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                                                        {t.realizedProfit >= 0 ? '+' : '-'}{formatCurrency((t.realizedProfit), 2)}<small> USDT</small>
+                                                        {t.realizedProfit >= 0 ? '+' : ''}{formatCurrency((t.realizedProfit), 2)}<small> USDT</small>
                                                     </span>
                                                 </td>
                                                 <td className="py-3 px-3 text-right text-amber-400 font-mono">
@@ -1116,7 +1116,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                                 </td>
                                                 <td className="py-3 px-3 text-right font-bold font-mono">
                                                     <span className={(t.realizedProfit - (t.serviceFee + t.commission)) > 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                                                        {(t.realizedProfit - (t.serviceFee + t.commission)) > 0 ? '+' : '-'}{formatCurrency(t.realizedProfit - (t.serviceFee + t.commission), 2)}<small> USDT</small>
+                                                        {(t.realizedProfit - (t.serviceFee + t.commission)) > 0 ? '+' : ''}{formatCurrency(t.realizedProfit - (t.serviceFee + t.commission), 2)}<small> USDT</small>
                                                     </span>
                                                 </td>
                                                 <td className="py-3 px-3">
