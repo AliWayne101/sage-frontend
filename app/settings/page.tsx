@@ -1013,10 +1013,10 @@ const Settings = () => {
                             <div className="bg-[#09090b] border border-[#27272a] p-3.5 sm:p-4 rounded space-y-1">
                                 <span className="text-[10.5px] sm:text-[11px] font-mono text-zinc-500 uppercase">Lifetime Realized PnL</span>
                                 <p className="text-lg sm:text-xl font-mono font-bold text-emerald-400">
-                                    +{formatCurrency(
+                                    {formatCurrency(
                                         userData ? ((userData.Demo || userData.Sandbox) ? userData.DemoStats.PNL : userData.LiveStats.PNL) : 0
                                         , 2
-                                    )} USDT
+                                    )} <small>USDT</small>
                                 </p>
                                 <span className="text-[10px] sm:text-[10.5px] font-mono text-zinc-500 block">
                                     Aggregate profit across all closed positions
@@ -1029,10 +1029,10 @@ const Settings = () => {
                                     {formatCurrency(
                                         userData ? ((userData.Demo || userData.Sandbox) ? userData.DemoStats.UnpaidFee : userData.LiveStats.UnpaidFee) : 0
                                         , 2
-                                    )} USDT
+                                    )} <small>USDT</small>
                                 </p>
                                 <span className="text-[10px] sm:text-[10.5px] font-mono text-zinc-500 block">
-                                    Service fee calculated at 20% of net profits
+                                    Unpaid service fee calculated on net profits
                                 </span>
                             </div>
                         </div>
