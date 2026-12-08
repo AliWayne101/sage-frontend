@@ -11,6 +11,13 @@ export interface IEncryptedCredential {
     authTag: string;
 }
 
+export interface I2FA {
+    TwoFactorEnabled: boolean;
+    TwoFactorSecret?: IEncryptedCredential | null;
+    TwoFactorRecoveryCodes: string[];
+    TwoFactorVerifiedUntil?: Date | null;
+}
+
 export interface IBinanceAPIKey {
     id: string;
     label: string;
@@ -49,6 +56,16 @@ const AccountPerformanceSchema = new Schema<IAccountPerformance>(
     { _id: false }
 );
 
+const TwoFactorSchema = new Schema<I2FA>(
+    {
+        TwoFactorEnabled: { type: Boolean, default: false },
+        TwoFactorSecret: { type: EncryptedCredentialSchema, default: null },
+        TwoFactorRecoveryCodes: { type: [String], default: [] },
+        TwoFactorVerifiedUntil: { type: Date, default: null }
+    },
+    { _id: false }
+);
+
 export interface IConnectedAccount {
     platform: "google" | "github" | "facebook" | "twitter" | "linkedin";
     url?: string;
@@ -62,6 +79,7 @@ export interface IUserInfo {
     UID: string;
     BotID: string;
     AccountType: string;
+    TwoFA: I2FA;
     StrategyName?: string;
     Leverage: number;
     Symbol?: string
@@ -92,8 +110,17 @@ const User = new Schema<IUserInfo>({
     StrategyName: { type: String, default: "" },
     Leverage: { type: Number, default: 1 },
     Symbol: { type: String, default: '' },
-    SecondarySymbol: {type: String, default: ''},
+    SecondarySymbol: { type: String, default: '' },
     IsActive: { type: Boolean, default: true },
+    TwoFA: {
+        type: TwoFactorSchema,
+        default: () => ({
+            TwoFactorEnabled: false,
+            TwoFactorSecret: null,
+            TwoFactorRecoveryCodes: [],
+            TwoFactorVerifiedUntil: null
+        }),
+    },
     LiveStats: {
         type: AccountPerformanceSchema,
         default: () => ({ PNL: 0, UnpaidFee: 0 })

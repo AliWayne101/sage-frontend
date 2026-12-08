@@ -15,5 +15,7 @@ declare module "next-auth/jwt" {
         accountType: string;
         email?: string | null;
         name?: string | null;
+        requiresTwoFactor: boolean;
+        twoFactorVerified: boolean;
     }
 }

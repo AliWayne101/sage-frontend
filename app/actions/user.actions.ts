@@ -193,7 +193,7 @@ export const createUser = async (userData: Partial<IUserInfoRuntime>): Promise<I
 }
 
 const PlainUser = (userData: IUserInfo): IUserInfoRuntime => {
-    const { APIKeys, ...plainUser } = userData;
+    const { APIKeys, TwoFA, ...plainUser } = userData;
 
     const dec: IDecryptedKeys[] = APIKeys!.map((e) => {
         return {
@@ -205,11 +205,18 @@ const PlainUser = (userData: IUserInfo): IUserInfoRuntime => {
             createdAt: e.createdAt
         }
     })
-    const returnObj = {
+    const sanitizedTwoFA = {
+        TwoFactorEnabled: Boolean(TwoFA?.TwoFactorEnabled),
+        TwoFactorRecoveryCodes: TwoFA?.TwoFactorRecoveryCodes ?? [],
+        TwoFactorVerifiedUntil: TwoFA?.TwoFactorVerifiedUntil ?? null,
+    };
+
+    const returnObj: IUserInfoRuntime = {
         ...plainUser,
+        TwoFA: sanitizedTwoFA,
         DecryptedAPIKeys: dec
-    }
-    return returnObj
+    };
+    return returnObj;
 }
 
 export const updateKillSwich = async (BotID: string, currentState: boolean): Promise<IUserInfoRuntime | null> => {

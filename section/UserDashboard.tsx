@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Footer from '@/section/Footer';
-import { Activity, ArrowDownRight, ArrowUpRight, Calendar, CheckCircle, ChevronDown, Copy, DollarSign, Eye, Layers, LogOut, Pause, Play, Receipt, RefreshCw, RotateCcw, Sliders, TrendingUp, UserPlus, Users, X, XCircle, Zap } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowUpRight, Calendar, CheckCircle, ChevronDown, Copy, DollarSign, Eye, Layers, LogOut, Pause, Play, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sliders, TrendingUp, UserPlus, Users, X, XCircle, Zap } from 'lucide-react';
 import CustomLineChart from '@/components/CustomLineChart';
 import CustomBarChart from '@/components/CustomBarChart';
 import { formatCurrency } from '@/utils';
@@ -572,6 +572,16 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                 >
                                     <Sliders className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                                     <span>Bot Engine Configuration</span>
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setUserDropdownOpen(false);
+                                        router.push('/user-settings');
+                                    }}
+                                    className="w-full text-left px-3 py-2 hover:bg-zinc-800/80 text-zinc-300 flex items-center gap-2"
+                                >
+                                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                    <span>User Settings</span>
                                 </button>
                                 {User?.AccountType === "SUPER" && (<>
                                     <button

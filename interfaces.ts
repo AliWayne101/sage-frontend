@@ -6,6 +6,8 @@ export interface SessionUser {
     uid: string;
     accountType: string;
     email: string;
+    requiresTwoFactor: boolean;
+    twoFactorVerified: boolean;
 }
 
 export interface LineChartData {

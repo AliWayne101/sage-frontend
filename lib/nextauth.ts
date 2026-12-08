@@ -18,7 +18,7 @@ const authOptions: AuthOptions = {
             async authorize(credentials: any) {
                 await connectDB();
 
-                var user = await UserModel.findOne({ Email: credentials.email }).exec();
+                let user = await UserModel.findOne({ Email: credentials.email }).exec();
                 if (!user)
                     user = await UserModel.findOne({ UID: credentials.email }).exec();
 
@@ -50,11 +50,14 @@ const authOptions: AuthOptions = {
                     }
                 );
 
+                const twoFactorEnabled = Boolean(user.TwoFA?.TwoFactorEnabled);
                 return {
                     uid: user.UID,
                     name: user.Name,
                     accountType: user.AccountType,
-                    email: user.Email
+                    email: user.Email,
+                    requiresTwoFactor: twoFactorEnabled,
+                    twoFactorVerified: !twoFactorEnabled,
                 };
             },
         }),
@@ -113,10 +116,14 @@ const authOptions: AuthOptions = {
                     return `/auth/callback?msg=${authError}`;
                 }
 
+                const twoFactorEnabled = Boolean(existingUser.TwoFA?.TwoFactorEnabled);
+
                 user.uid = existingUser.UID;
                 user.accountType = existingUser.AccountType;
                 user.name = existingUser.Name;
                 user.email = existingUser.Email;
+                user.requiresTwoFactor = twoFactorEnabled;
+                user.twoFactorVerified = !twoFactorEnabled;
                 return true;
             }
 
@@ -128,15 +135,43 @@ const authOptions: AuthOptions = {
                 session.user.accountType = token.accountType as string;
                 session.user.name = token.name as string;
                 session.user.email = token.email as string;
+                session.user.requiresTwoFactor = Boolean(token.requiresTwoFactor);
+                session.user.twoFactorVerified = Boolean(token.twoFactorVerified);
             }
             return session;
         },
-        async jwt({ token, user }) {
+        async jwt({ token, user, trigger, session }) {
             if (user) {
                 token.uid = user.uid;
                 token.name = user.name;
                 token.accountType = user.accountType;
                 token.email = user.email;
+                token.requiresTwoFactor = Boolean(user.requiresTwoFactor);
+                token.twoFactorVerified = Boolean(user.twoFactorVerified);
+            }
+
+            if (trigger === "update" && session) {
+                if (session.twoFactorVerified === true && token.uid) {
+                    await connectDB();
+                    const dbUser = await UserModel.findOne({ UID: token.uid }).exec();
+                    const expiresAt = dbUser?.TwoFA?.TwoFactorVerifiedUntil
+                        ? new Date(dbUser.TwoFA.TwoFactorVerifiedUntil).getTime()
+                        : 0;
+
+                    if (dbUser && expiresAt > Date.now()) {
+                        token.twoFactorVerified = true;
+                        dbUser.TwoFA.TwoFactorVerifiedUntil = null;
+                        await dbUser.save();
+                    } else {
+                        token.twoFactorVerified = false;
+                    }
+                } else if (session.twoFactorVerified === false) {
+                    token.twoFactorVerified = false;
+                }
+
+                if (typeof session.requiresTwoFactor === "boolean") {
+                    token.requiresTwoFactor = session.requiresTwoFactor;
+                }
             }
             return token;
         }

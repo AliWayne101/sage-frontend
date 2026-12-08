@@ -13,7 +13,11 @@ export default async function Home() {
   const user = session?.user ?? null;
 
   if (user) {
-    redirect(`/dashboard`);
+    if (user.requiresTwoFactor && !user.twoFactorVerified) {
+      redirect("/verify-2fa");
+    } else {
+      redirect(`/dashboard`);
+    }
   }
 
   return <LoginPage />;
