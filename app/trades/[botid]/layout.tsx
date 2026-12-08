@@ -31,6 +31,10 @@ const TargetUserTrades = async ({ children, params }: TargetUserTradesProps) => 
         redirect('/');
     }
 
+    if (user.requiresTwoFactor && !user.twoFactorVerified) {
+        redirect("/verify-2fa");
+    }
+
     const botUser = await getUserByBotID(botid);
     if (!botUser) {
         redirect('/404');

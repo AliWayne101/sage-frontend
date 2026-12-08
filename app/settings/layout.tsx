@@ -15,6 +15,10 @@ const SettingsLayout = async ({ children }: { children: React.ReactNode }) => {
     if (!user) {
         redirect('/');
     }
+
+    if (user.requiresTwoFactor && !user.twoFactorVerified) {
+        redirect("/verify-2fa");
+    }
     return (
         <AuthProvider user={user}>
             {children}

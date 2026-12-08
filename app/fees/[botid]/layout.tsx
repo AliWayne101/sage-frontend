@@ -31,6 +31,14 @@ const InspectFeeLayout = async ({ children, params }: InspectUserLayoutProps) =>
         redirect('/');
     }
 
+    if (user.accountType !== SUPER_USER_ROLE) {
+        redirect('/');
+    }
+
+    if (user.requiresTwoFactor && !user.twoFactorVerified) {
+        redirect("/verify-2fa");
+    }
+
     const botUser = await getUserByBotID(botid);
     if (!botUser) {
         redirect('/404');

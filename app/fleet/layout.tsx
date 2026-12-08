@@ -18,6 +18,10 @@ const FleetLayout = async ({ children }: { children: React.ReactNode }) => {
     } else {
         if (user.accountType !== SUPER_USER_ROLE)
             redirect('/');
+
+        if (user.requiresTwoFactor && !user.twoFactorVerified) {
+            redirect("/verify-2fa");
+        }
     }
 
     return (
