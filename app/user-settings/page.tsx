@@ -302,9 +302,6 @@ const UserSettings = () => {
                         <h1 className="text-sm font-semibold text-white tracking-tight truncate">
                             User Settings
                         </h1>
-                        <p className="text-[11px] text-zinc-400 font-mono truncate">
-                            {user?.email} · {user?.uid}
-                        </p>
                     </div>
                 </div>
             </header>
