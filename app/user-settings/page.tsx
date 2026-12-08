@@ -3,7 +3,7 @@ import { AlertCircle, ArrowLeft, RefreshCw, ShieldCheck, ShieldOff, Lock, CheckC
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react'
 import { useAuth } from '../AuthProvider';
-import { getUserByEmail } from '../actions/user.actions';
+import { changePassword, getUserByEmail } from '../actions/user.actions';
 import { IUserInfoRuntime } from '@/interfaces';
 import Footer from '@/section/Footer';
 import { disableTwoFactor, setupOrRotateTwoFactor, verifyTwoFactorCode } from '../actions/twofa.actions';
@@ -90,6 +90,10 @@ const UserSettings = () => {
     const handlePasswordSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setPasswordFeedback(null);
+        if (!user) {
+            setPasswordFeedback({ type: 'error', text: 'Please try again' });
+            return;
+        }
         if (!currentPassword) {
             setPasswordFeedback({ type: 'error', text: 'Enter your current password.' });
             return;
@@ -105,7 +109,12 @@ const UserSettings = () => {
         setIsSavingPassword(true);
         try {
             setPasswordFeedback({ type: 'error', text: 'Password update action is not connected yet.' });
-            //Under Development
+            const result = await changePassword(currentPassword, newPassword, user.email);
+            if (result.success) {
+                setPasswordFeedback({ type: 'success', text: result.message });
+            } else {
+                setPasswordFeedback({ type: 'error', text: result.error });
+            }
         } finally {
             setIsSavingPassword(false);
         }
@@ -448,11 +457,17 @@ const UserSettings = () => {
                             </div>
 
                             <div className="pt-1 space-y-1 text-[11px] font-mono text-zinc-500">
-                                <div className={passwordLongEnough ? 'text-emerald-400' : 'text-zinc-500'}>
-                                    {passwordLongEnough ? <CheckCheck className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />} At least 6 characters
+                                <div className={`flex items-center gap-1.5 ${passwordLongEnough ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                                    {passwordLongEnough
+                                        ? <CheckCheck className="w-3.5 h-3.5 shrink-0" />
+                                        : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                                    <span>At least 6 characters</span>
                                 </div>
-                                <div className={passwordsMatch ? 'text-emerald-400' : 'text-zinc-500'}>
-                                    {passwordsMatch ? <CheckCheck className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />} Confirmation matches new password
+                                <div className={`flex items-center gap-1.5 ${passwordsMatch ? 'text-emerald-400' : 'text-zinc-500'}`}>
+                                    {passwordsMatch
+                                        ? <CheckCheck className="w-3.5 h-3.5 shrink-0" />
+                                        : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                                    <span>Confirmation matches new password</span>
                                 </div>
                             </div>
 

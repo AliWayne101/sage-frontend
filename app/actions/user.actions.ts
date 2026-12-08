@@ -1,7 +1,7 @@
 "use server"
 
 import { SECRET_PLACEHOLDER, SUPER_USER_ROLE } from "@/constants"
-import { IDecryptedKeys, IUserInfoRuntime } from "@/interfaces"
+import { ChangePasswordResult, IDecryptedKeys, IUserInfoRuntime } from "@/interfaces"
 import { decrypt, encrypt } from "@/lib/encryption"
 import { connectDB } from "@/lib/mongoose"
 import { getSession } from "@/lib/nextauth"
@@ -10,6 +10,7 @@ import UserModel, { IBinanceAPIKey, IUserInfo } from "@/schema/users"
 import mongoose from "mongoose"
 import { server } from "./server.actions"
 import { generateID } from "@/utils"
+import bcrypt from "bcrypt"
 
 export const getUserByEmail = async (email: string): Promise<IUserInfoRuntime | null> => {
     await connectDB();
@@ -295,3 +296,49 @@ export const deleteAPIKey = async (BotID: string, keyID: string): Promise<IUserI
     const plainUser = PlainUser(targetUser.toObject());
     return JSON.parse(JSON.stringify(plainUser));
 }
+
+export const changePassword = async (
+    oldPassword: string,
+    newPassword: string,
+    targetEmail?: string
+): Promise<ChangePasswordResult> => {
+    await connectDB();
+
+    const session = await getSession();
+    if (!session?.user?.email) {
+        return { success: false, error: "Unauthorized" };
+    }
+
+    const emailToUpdate = targetEmail?.trim() || session.user.email;
+
+    if (emailToUpdate !== session.user.email && session.user.accountType !== SUPER_USER_ROLE) {
+        return { success: false, error: "Forbidden" };
+    }
+
+    if (!oldPassword || !newPassword) {
+        return { success: false, error: "Current and new passwords are required" };
+    }
+
+    if (newPassword.length < 6) {
+        return { success: false, error: "New password must be at least 6 characters" };
+    }
+
+    if (oldPassword === newPassword) {
+        return { success: false, error: "New password must be different from current password" };
+    }
+
+    const user = await UserModel.findOne({ Email: emailToUpdate }).exec();
+    if (!user || !user.Password) {
+        return { success: false, error: "User or password record not found" };
+    }
+
+    const isCurrentPasswordValid = await bcrypt.compare(oldPassword, user.Password);
+    if (!isCurrentPasswordValid) {
+        return { success: false, error: "Current password is incorrect" };
+    }
+
+    user.Password = await HashPassword(newPassword);
+    await user.save();
+
+    return { success: true, message: "Password updated successfully" };
+};

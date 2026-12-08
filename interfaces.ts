@@ -293,3 +293,7 @@ export interface BacktestSummary {
     serviceFee: number;
     rankedResults: StrategyBacktestResult[];
 }
+
+export type ChangePasswordResult =
+    | { success: true; message: string }
+    | { success: false; error: string };
