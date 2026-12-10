@@ -1,6 +1,5 @@
 "use client"
 import ConfirmationModal, { ConfirmationModalProps } from '@/components/ConfirmationModal';
-import { SAGE_FEE_PERCENTAGE } from '@/constants';
 import { BotHeartbeat, IDecryptedKeys, IUserInfoRuntime, Strategy, TradesStatsResults } from '@/interfaces';
 import Footer from '@/section/Footer';
 import { formatCurrency } from '@/utils';
@@ -10,9 +9,6 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { getBotStats, getOverallRealizedProfit } from '../actions/trades.actions';
 import { server } from '../actions/server.actions';
 import { deleteAPIKey, getAllUsers, updateKillSwich } from '../actions/user.actions';
-
-//under development
-//Active trade can be undefined too but its hardcoded
 
 const Fleet = () => {
     const [isLoading, setIsLoading] = useState(false);
@@ -360,7 +356,7 @@ const Fleet = () => {
                     </div>
 
                     <div className="bg-[#121214] border border-[#27272a] rounded-lg p-3 sm:p-4 space-y-1">
-                        <span className="text-[10.5px] font-mono uppercase text-zinc-400">Unpaid Sage Fees ({SAGE_FEE_PERCENTAGE}%)</span>
+                        <span className="text-[10.5px] font-mono uppercase text-zinc-400">Unpaid Sage Fees</span>
                         <div className="flex items-baseline justify-between">
                             <span className="text-xl sm:text-2xl font-bold font-mono text-blue-400">
                                 {fleetData.reduce((acc, bot) => (acc + bot.LiveStats.UnpaidFee), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT
@@ -373,7 +369,10 @@ const Fleet = () => {
                         <span className="text-[10.5px] font-mono uppercase text-zinc-400">Total Capital Under Mgmt</span>
                         <div className="flex items-baseline justify-between">
                             <span className="text-xl sm:text-2xl font-bold font-mono text-zinc-200">
-                                {heartBeats.reduce((acc, bot) => (acc + bot.Balance), 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT
+                                {heartBeats.reduce((acc, bot) => {
+                                    const totalTradeWallet = bot.ActiveTrades.reduce((acc, trade) => acc + trade.isoWallet, 0);
+                                    return acc + bot.Balance + totalTradeWallet
+                                }, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT
                             </span>
                             {/* <span className="text-[11px] font-mono text-emerald-400/90">{fleetStats.avgWinRate.toFixed(1)}% Win</span> */}
                         </div>
@@ -549,7 +548,10 @@ const Fleet = () => {
                                                 </span>
                                             </div>
                                             <p className="text-xs text-zinc-400 font-mono">
-                                                {selectedBot.Email} • Bot ID: <span className="text-zinc-200 font-bold">{selectedBot.BotID}</span>
+                                                {selectedBot.Email}
+                                            </p>
+                                            <p className="text-xs text-zinc-400 font-mono">
+                                                Bot ID: <span className="text-zinc-200 font-bold">{selectedBot.BotID}</span>
                                             </p>
                                         </div>
                                     </div>
@@ -827,7 +829,7 @@ const Fleet = () => {
                                 </div>
 
                                 {/* Permissions & Security Badges */}
-                                <div className="flex flex-wrap gap-2 text-[10.5px] font-mono pt-1 border-t border-zinc-800/60">
+                                {/* <div className="flex flex-wrap gap-2 text-[10.5px] font-mono pt-1 border-t border-zinc-800/60">
                                     <span className="px-2 py-1 rounded bg-zinc-900 border border-zinc-800 text-zinc-300 flex items-center gap-1.5">
                                         <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                                         Futures Trading Allowed
@@ -840,7 +842,7 @@ const Fleet = () => {
                                         <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                                         IP Whitelist Enforced
                                     </span>
-                                </div>
+                                </div> */}
                             </div>
 
                             {/* Profile Section 2: Engine Strategy & Risk Parameters */}
@@ -870,15 +872,17 @@ const Fleet = () => {
 
                                     <div className="bg-[#09090b] border border-[#27272a] p-3 rounded space-y-1">
                                         <span className="text-[10px] text-zinc-500 uppercase block">Execution Mode</span>
-                                        <span className={`text-sm font-bold ${selectedBot.Demo ? 'text-amber-400' : 'text-emerald-400'}`}>
-                                            {selectedBot.Demo ? 'DEMO PAPER' : 'LIVE CAPITAL'}
+                                        <span className={`text-sm font-bold ${selectedBot.Sandbox ? 'text-amber-400' : selectedBot.Demo ? 'text-amber-400' : 'text-emerald-400'}`}>
+                                            {
+                                                selectedBot.Sandbox ? 'SANDBOX' :
+                                                    selectedBot.Demo ? 'DEMO PAPER' : 'LIVE CAPITAL'}
                                         </span>
                                     </div>
 
                                     <div className="bg-[#09090b] border border-[#27272a] p-3 rounded space-y-1">
                                         <span className="text-[10px] text-zinc-500 uppercase block">Liquidation Guard</span>
                                         <span className={`text-sm font-bold ${selectedBot.AvoidLiquidation ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                                            {selectedBot.AvoidLiquidation ? 'ENABLED (90%)' : 'DISABLED'}
+                                            {selectedBot.AvoidLiquidation ? 'ENABLED' : 'DISABLED'}
                                         </span>
                                     </div>
                                 </div>
@@ -924,7 +928,7 @@ const Fleet = () => {
                                     </div>
 
                                     <div className="bg-[#09090b] border border-[#27272a] p-3 rounded space-y-1">
-                                        <span className="text-[10px] text-zinc-500 uppercase block">Unpaid Sage Fee ({selectedBot.Demo && "Demo"} {selectedBot.Sandbox && "Sandbox"}) ({SAGE_FEE_PERCENTAGE}%)</span>
+                                        <span className="text-[10px] text-zinc-500 uppercase block">Unpaid Sage Fee ({selectedBot.Demo && "Demo"}{selectedBot.Sandbox && "Sandbox"})</span>
                                         <span className="text-lg font-bold text-blue-400">
                                             {formatCurrency(
                                                 (selectedBot.Demo || selectedBot.Sandbox) ? selectedBot.DemoStats.UnpaidFee : selectedBot.LiveStats.UnpaidFee
