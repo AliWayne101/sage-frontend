@@ -752,7 +752,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                 const isPos = pos.unrealizedPnl > 0;
                                 const isRoePos = pos.roe > 0;
 
-                                const tpPerc = userStrategy?.risk?.tpPerc || 0.02;
+                                const tpPerc = pos.tpPerc || userStrategy?.risk?.tpPerc || 0.01; // Default to 1% if not defined
                                 const tpPrice = isLong
                                     ? pos.entryPrice * (1 + tpPerc)
                                     : pos.entryPrice * (1 - tpPerc);

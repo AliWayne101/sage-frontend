@@ -30,6 +30,8 @@ export interface HeartbeatActiveTrade {
     marginBuffer: number;
     unrealizedPnl: number;
     roe: number;
+    tpPerc: number;
+    isoWallet: number;
 }
 
 export interface BotHeartbeat {
