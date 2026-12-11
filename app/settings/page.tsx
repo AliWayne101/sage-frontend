@@ -1,5 +1,5 @@
 "use client"
-import { Lock, AlertTriangle, ArrowLeft, CheckCircle2, Compass, Key, Radio, Scale, Shield, Sliders, DollarSign, RefreshCw, Save, AlertOctagon, Plus, Activity, Tag, CheckCircle, Check, Copy, X, Box, Globe, Zap, LayersIcon, User } from 'lucide-react'
+import { Lock, AlertTriangle, ArrowLeft, CheckCircle2, Compass, Key, Radio, Scale, Shield, Sliders, DollarSign, RefreshCw, Save, AlertOctagon, Plus, Activity, Tag, CheckCircle, Check, Copy, X, Box, Globe, Zap, LayersIcon, TrendingUp } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../AuthProvider';
@@ -110,6 +110,9 @@ const Settings = () => {
 
             const strategies = await server<Strategy[]>({ request: "getStrategies" }, "GET");
             setStrategies(strategies);
+
+            const strat = strategies.find(({ name }) => name === userData?.StrategyName);
+            setSelectedStrategy(strat);
         }
         loadUser();
     }, [user])
@@ -919,7 +922,7 @@ const Settings = () => {
                                     <div className="flex items-center gap-2 min-w-0">
                                         <Scale className="w-4 h-4 text-blue-400 shrink-0" />
                                         <span className="text-xs font-mono font-semibold text-zinc-200 truncate">
-                                            Strategy Risk Profile: {selectedStrategy?.name}
+                                            Strategy Risk Profile
                                         </span>
                                     </div>
 
@@ -992,6 +995,78 @@ const Settings = () => {
                                                 ? `Trigger: ${triggerWindow} bars`
                                                 : 'Instant trigger'}
                                         </span>
+                                    </div>
+                                </div>
+
+                                {/* Step-Ratchet Trailing System for Profit (ON / OFF Control) */}
+                                <div className="mt-2 pt-3 border-t border-zinc-800/80">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 bg-[#121214] border border-[#27272a] rounded-lg gap-3">
+                                        <div className="space-y-1 sm:pr-4">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <TrendingUp
+                                                    className={`w-3.5 h-3.5 shrink-0 ${userData?.TPTrailing ? 'text-emerald-400' : 'text-zinc-500'}`}
+                                                />
+                                                <span className="text-xs font-mono font-semibold text-zinc-200">
+                                                    Step-Ratchet Trailing System (Profit)
+                                                </span>
+                                                <span
+                                                    className={`text-[9.5px] sm:text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${userData?.TPTrailing
+                                                        ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800'
+                                                        : 'bg-zinc-900 text-zinc-400 border-zinc-700'
+                                                        }`}
+                                                >
+                                                    {userData?.TPTrailing ? 'ACTIVE' : 'DISABLED'}
+                                                </span>
+                                            </div>
+                                            <p className="text-[10.5px] sm:text-[11px] text-zinc-500 font-mono leading-relaxed">
+                                                {userData?.TPTrailing
+                                                    ? 'Progressively locks in unrealized profit milestones by ratcheting the trailing profit floor upward in discrete steps as price advances.'
+                                                    : 'Step-ratchet profit trailing is disabled. Positions will exit strictly at the strategy fixed Take Profit target or Stop Loss condition.'}
+                                            </p>
+                                        </div>
+
+                                        <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
+                                            {/* Explicit ON / OFF selector buttons */}
+                                            <div className="inline-flex rounded p-0.5 bg-[#09090b] border border-zinc-800">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setUserData({ ...userData!, TPTrailing: true });
+                                                    }}
+                                                    className={`px-2.5 py-1 text-[10.5px] font-mono rounded transition-colors ${userData?.TPTrailing
+                                                        ? 'bg-emerald-600 text-white font-semibold shadow-sm'
+                                                        : 'text-zinc-400 hover:text-zinc-200'
+                                                        }`}
+                                                >
+                                                    ON
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setUserData({ ...userData!, TPTrailing: false })}
+                                                    className={`px-2.5 py-1 text-[10.5px] font-mono rounded transition-colors ${!userData?.TPTrailing
+                                                        ? 'bg-zinc-700 text-zinc-100 font-semibold shadow-sm'
+                                                        : 'text-zinc-400 hover:text-zinc-200'
+                                                        }`}
+                                                >
+                                                    OFF
+                                                </button>
+                                            </div>
+
+                                            {/* Interactive Toggle Switch */}
+                                            <button
+                                                type="button"
+                                                onClick={() => setUserData({ ...userData!, TPTrailing: !userData?.TPTrailing })}
+                                                className={`w-11 h-6 rounded-full transition-colors relative p-0.5 border shrink-0 ${userData?.TPTrailing
+                                                    ? 'bg-emerald-600 border-emerald-500'
+                                                    : 'bg-zinc-800 border-zinc-700'
+                                                    }`}
+                                                title={`Toggle Step-Ratchet Trailing System ${userData?.TPTrailing ? 'OFF' : 'ON'}`}
+                                            >
+                                                <span
+                                                    className={`block w-4.5 h-4.5 rounded-full bg-white transition-transform ${userData?.TPTrailing ? 'translate-x-5' : 'translate-x-0.5'}`}
+                                                />
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
