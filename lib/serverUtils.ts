@@ -1,4 +1,4 @@
-import { ACCOUNT_LOCK_RETRIES } from "@/configs";
+import { ACCOUNT_LOCK_RETRIES, LOCKOUT_DURATION } from "@/constants";
 import UserModel from "@/schema/users";
 import bcrypt from "bcrypt";
 
@@ -27,7 +27,7 @@ export async function handleFailedAttempt(uid: string) {
                                     ACCOUNT_LOCK_RETRIES
                                 ]
                             },
-                            new Date(Date.now() + 15 * 60 * 1000),
+                            new Date(Date.now() + LOCKOUT_DURATION),
                             "$LockUntil"
                         ]
                     }

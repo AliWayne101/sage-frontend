@@ -7,6 +7,7 @@ import { generateSecret, generateURI, verify } from "otplib";
 import QRCode from "qrcode";
 import crypto from "crypto";
 import { decrypt, encrypt } from "@/lib/encryption";
+import { handleFailedAttempt } from "@/lib/serverUtils";
 
 function isEncryptedCredential(val: unknown): val is IEncryptedCredential {
     if (!val || typeof val !== "object") return false;
@@ -100,10 +101,9 @@ export async function disableTwoFactor() {
     return { success: true as const, backupCodesRemaining: 0 };
 }
 
-// Verify a 6-digit TOTP code or single-use recovery code (used for settings sync check & login)
 export async function verifyTwoFactorCode(code: string) {
     const session = await getSession();
-    if (!session?.user?.uid) {
+    if (!session || !session?.user) {
         return { success: false as const, error: "Unauthorized" };
     }
 
@@ -122,19 +122,23 @@ export async function verifyTwoFactorCode(code: string) {
         return { success: false as const, error: "2FA secret is missing or malformed" };
     }
 
+    if (user.LockUntil && new Date(user.LockUntil).getTime() > Date.now()) {
+        return { success: false as const, error: "Too many failed verification attempts. Try again later." }
+    }
+
     const secret = decrypt(user.TwoFA.TwoFactorSecret);
 
     if (/^\d{6}$/.test(trimmed)) {
         const check = await verify({ token: trimmed, secret, epochTolerance: 30 });
         if (check.valid) {
-            if (check.valid) {
-                user.TwoFA.TwoFactorVerifiedUntil = new Date(Date.now() + 60 * 1000);
-                await user.save();
-                return {
-                    success: true as const,
-                    backupCodesRemaining: user.TwoFA.TwoFactorRecoveryCodes?.length ?? 0,
-                };
-            }
+            user.FailedAttempts = 0;
+            user.LockUntil = null;
+            user.TwoFA.TwoFactorVerifiedUntil = new Date(Date.now() + 60 * 1000);
+            await user.save();
+            return {
+                success: true as const,
+                backupCodesRemaining: user.TwoFA.TwoFactorRecoveryCodes?.length ?? 0,
+            };
         }
     }
 
@@ -148,6 +152,8 @@ export async function verifyTwoFactorCode(code: string) {
 
     if (idx !== -1) {
         codes.splice(idx, 1);
+        user.FailedAttempts = 0;
+        user.LockUntil = null;
         user.TwoFA.TwoFactorRecoveryCodes = codes;
         user.TwoFA.TwoFactorVerifiedUntil = new Date(Date.now() + 60 * 1000);
         await user.save();
@@ -157,5 +163,7 @@ export async function verifyTwoFactorCode(code: string) {
         };
     }
 
+    // Before returning "Invalid 6-digit code or recovery code":
+    await handleFailedAttempt(user.UID);
     return { success: false as const, error: "Invalid 6-digit code or recovery code" };
 }

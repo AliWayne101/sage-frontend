@@ -2,11 +2,10 @@ import UserModel from "@/schema/users";
 import { AuthOptions, getServerSession, Session } from "next-auth";
 import bcrypt from "bcrypt";
 import { connectDB } from "./mongoose";
-import { SESSION_AGE } from "@/configs";
 import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { AuthorizeUser } from "./authorizer";
-import { AUTH_ERROR_MESSAGES } from "@/constants";
+import { AUTH_ERROR_MESSAGES, SESSION_AGE } from "@/constants";
 import { handleFailedAttempt } from "./serverUtils";
 
 const authOptions: AuthOptions = {
@@ -25,6 +24,10 @@ const authOptions: AuthOptions = {
                 if (!user) {
                     await bcrypt.compare(credentials.password, "$2b$10$invalidinvalidinvalidinvalidinv");
                     throw new Error("Invalid credentials");
+                }
+
+                if (user.LockUntil && Date.now() < new Date(user.LockUntil).getTime()) {
+                    throw new Error("Account is temporarily locked due to too many failed attempts. Try again later.");
                 }
 
                 const isValid = await bcrypt.compare(
@@ -108,6 +111,10 @@ const authOptions: AuthOptions = {
                         if (existingUser.UID !== session.user.uid)
                             return `/auth/callback?msg=LINKED&page=profile/${session.user.uid}/`;
                     }
+                }
+
+                if (existingUser.LockUntil && Date.now() < new Date(existingUser.LockUntil).getTime()) {
+                    return `/auth/callback?msg=LOCKED`;
                 }
 
                 const authError = await AuthorizeUser(existingUser);

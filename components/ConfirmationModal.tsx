@@ -8,7 +8,7 @@ import {
     RefreshCw,
     ShieldAlert,
 } from 'lucide-react';
-import { TERMINAL_VER } from '@/configs';
+import { TERMINAL_VER } from '@/constants';
 
 export type ConfirmationVariant = 'danger' | 'warning' | 'info' | 'primary';
 

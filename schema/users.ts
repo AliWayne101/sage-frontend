@@ -95,6 +95,7 @@ export interface IUserInfo {
     Email: string;
     Password: string;
     AvoidLiquidation: boolean;
+    FailedAttempts: number;
     LockUntil: Date | null;
     ConnectedAccounts: IConnectedAccount[];
     APIKeys?: IBinanceAPIKey[];
@@ -133,6 +134,7 @@ const User = new Schema<IUserInfo>({
     IsApproved: { type: Boolean, default: false },
     Demo: { type: Boolean, default: false },
     LockUntil: { type: Date, default: null },
+    FailedAttempts: { type: Number, default: 0 },
     Email: { type: String, required: true },
     Name: { type: String, required: true },
     Password: { type: String, required: true },

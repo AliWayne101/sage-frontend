@@ -33,3 +33,8 @@ export const DEFAULT_ASSET_PAIRS = [
 export const DEFAULT_SECONDARY_PAIRS = [
     'BTCUSDT',
 ]
+
+export const LOCKOUT_DURATION = 15 * 60 * 1000; // 15 minutes
+export const ACCOUNT_LOCK_RETRIES = 5;
+export const SESSION_AGE = 60 * 60 * 24; // 24 hours
+export const TERMINAL_VER = "v1.2.0";

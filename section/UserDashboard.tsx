@@ -6,7 +6,7 @@ import { Activity, ArrowDownRight, ArrowUpRight, Calendar, CheckCircle, ChevronD
 import CustomLineChart from '@/components/CustomLineChart';
 import CustomBarChart from '@/components/CustomBarChart';
 import { formatCurrency } from '@/utils';
-import { TERMINAL_VER } from '@/configs';
+import { TERMINAL_VER } from '@/constants';
 import { BotHeartbeat, Candle, ConfirmModalProps, Direction, HeartbeatActiveTrade, IUserInfoRuntime, Log, SLCondition, Strategy, TradeAnalytics } from '@/interfaces';
 import { useRouter } from 'next/navigation';
 import { ITrades } from '@/schema/trades';
