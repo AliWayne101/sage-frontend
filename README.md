@@ -1,6 +1,6 @@
 # SAGE Frontend
 
-SAGE Frontend is the Next.js operator dashboard and control terminal for the [SAGE](../sage) (**Scalping Algorithm with Guided Entries**) automated Binance Futures trading engine. It provides authenticated account management, encrypted Binance API key storage, TOTP two-factor authentication, live bot telemetry, TradingView-style charting, backtest analytics with PDF audit export, fee ledgers, and superuser fleet inspection.
+SAGE Frontend is the Next.js operator dashboard and control terminal for the SAGE (**Scalping Algorithm with Guided Entries**) automated Binance Futures trading engine. It provides authenticated account management, encrypted Binance API key storage, TOTP two-factor authentication, live bot telemetry, TradingView-style charting, backtest analytics with PDF audit export, fee ledgers, and superuser fleet inspection.
 
 ---
 
