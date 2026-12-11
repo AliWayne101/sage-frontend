@@ -1027,7 +1027,7 @@ const Settings = () => {
 
                                         <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center">
                                             {/* Explicit ON / OFF selector buttons */}
-                                            <div className="inline-flex rounded p-0.5 bg-[#09090b] border border-zinc-800">
+                                            {/* <div className="inline-flex rounded p-0.5 bg-[#09090b] border border-zinc-800">
                                                 <button
                                                     type="button"
                                                     onClick={() => {
@@ -1050,13 +1050,13 @@ const Settings = () => {
                                                 >
                                                     OFF
                                                 </button>
-                                            </div>
+                                            </div> */}
 
                                             {/* Interactive Toggle Switch */}
                                             <button
                                                 type="button"
                                                 onClick={() => setUserData({ ...userData!, TPTrailing: !userData?.TPTrailing })}
-                                                className={`w-11 h-6 rounded-full transition-colors relative p-0.5 border shrink-0 ${userData?.TPTrailing
+                                                className={`w-11 h-6 rounded-full transition-colors relative p-0.5 border shrink-0 cursor-pointer ${userData?.TPTrailing
                                                     ? 'bg-emerald-600 border-emerald-500'
                                                     : 'bg-zinc-800 border-zinc-700'
                                                     }`}
