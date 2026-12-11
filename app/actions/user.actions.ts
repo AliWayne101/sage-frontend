@@ -83,6 +83,7 @@ export const updateUser = async (data: IUserInfoRuntime): Promise<IUserInfoRunti
         ConnectedAccounts,
         APIKeys,
         LockUntil,
+        TwoFA,
         ...rest
     } = data;
 
