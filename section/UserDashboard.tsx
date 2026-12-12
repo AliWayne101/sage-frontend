@@ -155,7 +155,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
             }
         }
         prevTradeRef.current = hasActiveNow;
-    }, [heartbeatData?.ActiveTrades]);
+    }, [heartbeatData?.ActiveTrades.length]);
 
     const closeConfirmModal = () => {
         setConfirmModal({ isOpen: false, message: "", onConfirm: () => { } });
