@@ -70,18 +70,6 @@ export interface IDecryptedKeys extends IBinanceAPIKey {
     DecryptedSecret: string;
 }
 
-export interface ConfirmModalProps {
-    isOpen: boolean;
-    title?: string;
-    message: string;
-    description?: string;
-    confirmText?: string;
-    cancelText?: string;
-    variant?: ConfirmationVariant;
-    isLoading?: boolean;
-    details?: ConfirmationModalDetail[];
-    onConfirm: () => void | Promise<void>;
-}
 export type ConfirmationVariant = 'danger' | 'warning' | 'info' | 'primary';
 export interface ConfirmationModalDetail {
     label: string;

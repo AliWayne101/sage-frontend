@@ -7,13 +7,13 @@ import CustomLineChart from '@/components/CustomLineChart';
 import CustomBarChart from '@/components/CustomBarChart';
 import { formatCurrency } from '@/utils';
 import { TERMINAL_VER } from '@/constants';
-import { BotHeartbeat, Candle, ConfirmModalProps, Direction, HeartbeatActiveTrade, IUserInfoRuntime, Log, SLCondition, Strategy, TradeAnalytics } from '@/interfaces';
+import { BotHeartbeat, Candle, Direction, HeartbeatActiveTrade, IUserInfoRuntime, Log, SLCondition, Strategy, TradeAnalytics } from '@/interfaces';
 import { useRouter } from 'next/navigation';
 import { ITrades } from '@/schema/trades';
 import LogTerminal from '@/components/LogTerminal';
 import { LOAD_INTERVAL } from '@/constants';
 import { signOut } from 'next-auth/react';
-import ConfirmationModal from '@/components/ConfirmationModal';
+import ConfirmationModal, { ConfirmationModalProps } from '@/components/ConfirmationModal';
 import { generateDailyTradeAnalytics, getRecentTrades } from '@/app/actions/trades.actions';
 import { server } from '@/app/actions/server.actions';
 import { getUserByBotID } from '@/app/actions/user.actions';
@@ -47,10 +47,11 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
         }
     });
     const [excludedLogs, setExcludedLogs] = useState<Log[]>([]);
-    const [confirmModal, setConfirmModal] = useState<ConfirmModalProps>({
+    const [confirmModal, setConfirmModal] = useState<ConfirmationModalProps>({
         isOpen: false,
         message: '',
-        onConfirm: () => { }
+        onConfirm: () => { },
+        onClose: () => { }
     });
 
     const router = useRouter();
@@ -158,7 +159,8 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
     }, [heartbeatData?.ActiveTrades.length]);
 
     const closeConfirmModal = () => {
-        setConfirmModal({ isOpen: false, message: "", onConfirm: () => { } });
+        if (confirmModal.isOpen)
+            setConfirmModal({ isOpen: false, message: "", onConfirm: () => { }, onClose: () => { } });
     };
 
     const handleForceClose = (targetTrade?: HeartbeatActiveTrade) => {
@@ -207,6 +209,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                     ),
                 },
             ],
+            onClose: () => closeConfirmModal(),
             onConfirm: async () => executeForceClosePosition(position.symbol),
         });
     }
@@ -232,6 +235,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
             setErrorNotice("Error: Unable to send request to server");
         } finally {
             setLoadingAction("null");
+            closeConfirmModal();
         }
     }
 
