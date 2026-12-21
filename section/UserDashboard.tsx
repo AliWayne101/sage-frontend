@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Footer from '@/section/Footer';
-import { Activity, ArrowDownRight, ArrowUpRight, Calendar, CheckCircle, ChevronDown, Copy, DollarSign, Eye, Layers, LogOut, Pause, Play, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sliders, TrendingUp, UserPlus, Users, X, XCircle, Zap } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowUpRight, Calendar, CheckCircle, ChevronDown, DollarSign, Eye, Layers, LogOut, Pause, Play, Receipt, RefreshCw, RotateCcw, ShieldCheck, Sliders, TrendingUp, UserPlus, Users, X, XCircle, Zap } from 'lucide-react';
 import CustomLineChart from '@/components/CustomLineChart';
 import CustomBarChart from '@/components/CustomBarChart';
 import { formatCurrency } from '@/utils';
@@ -55,9 +55,17 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
         onClose: () => { }
     });
 
+    const userRef = useRef<IUserInfoRuntime | null>(null);
+    const audioCtxRef = useRef<AudioContext | null>(null);
+    const prevTradeSigRef = useRef<string>('');
+    const hasInitializedTradesRef = useRef<boolean>(false);
+
     const router = useRouter();
     const { user } = useAuth();
-    const prevTradeRef = useRef<boolean>(false);
+
+    useEffect(() => {
+        userRef.current = User;
+    }, [User]);
 
     const fetchData = useCallback(async () => {
         setRefreshing(true);
@@ -110,18 +118,22 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
         await loadAnalyticsAndTrades();
     }
 
-    const loadAnalyticsAndTrades = async () => {
-        if (!User) return;
-        const trades = await getRecentTrades(User.Email, 10);
-        if (!trades)
-            setErrorNotice("There seems to be an issue loading user trades");
-        else
-            setLastTrades(trades);
+    const loadAnalyticsAndTrades = useCallback(async () => {
+        const currentUser = userRef.current;
+        if (!currentUser) return;
 
-        const _tradeAnalytics = await generateDailyTradeAnalytics(User.Email, 7);
-        if (_tradeAnalytics)
+        const trades = await getRecentTrades(currentUser.Email, 10);
+        if (!trades) {
+            setErrorNotice("There seems to be an issue loading user trades");
+        } else {
+            setLastTrades(trades);
+        }
+
+        const _tradeAnalytics = await generateDailyTradeAnalytics(currentUser.Email, 7);
+        if (_tradeAnalytics) {
             setTradeAnalytics(_tradeAnalytics);
-    }
+        }
+    }, []);
 
     const primaryActiveTrade = useMemo(() => {
         if (!heartbeatData || !User || heartbeatData?.ActiveTrades.length === 0) return undefined;
@@ -135,29 +147,57 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
     );
 
     // Audio Alert Hook when active position closes
-    useEffect(() => {
-        const tradesLength = heartbeatData?.ActiveTrades.length || 0;
-        const hasActiveNow = tradesLength > 0;
-        if (prevTradeRef.current && !hasActiveNow) {
-            loadAnalyticsAndTrades();
-            try {
-                const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-                gain.gain.setValueAtTime(0.05, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.3);
-            } catch (e) {
-                // Audio context suppressed
+    const playTradeChime = useCallback(async () => {
+        try {
+            const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+            if (!AudioCtx) return;
+
+            if (!audioCtxRef.current) {
+                audioCtxRef.current = new AudioCtx();
             }
+            const ctx = audioCtxRef.current;
+            if (ctx.state === 'suspended') {
+                await ctx.resume();
+            }
+
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+            gain.gain.setValueAtTime(0.05, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.3);
+        } catch {
+            // Audio context suppressed by browser autoplay policy
         }
-        prevTradeRef.current = hasActiveNow;
-    }, [heartbeatData?.ActiveTrades.length]);
+    }, []);
+
+    const activeTradesSignature = useMemo(() => {
+        const list = heartbeatData?.ActiveTrades ?? [];
+        return list
+            .map((t) => `${t.symbol}:${t.orderId}:${t.size}`)
+            .sort()
+            .join('|');
+    }, [heartbeatData?.ActiveTrades]);
+
+    useEffect(() => {
+        if (heartbeatData === undefined) return;
+
+        if (!hasInitializedTradesRef.current) {
+            prevTradeSigRef.current = activeTradesSignature;
+            hasInitializedTradesRef.current = true;
+            return;
+        }
+
+        if (prevTradeSigRef.current !== activeTradesSignature) {
+            prevTradeSigRef.current = activeTradesSignature;
+            loadAnalyticsAndTrades();
+            playTradeChime();
+        }
+    }, [heartbeatData, activeTradesSignature, loadAnalyticsAndTrades, playTradeChime]);
 
     const closeConfirmModal = () => {
         if (confirmModal.isOpen)
