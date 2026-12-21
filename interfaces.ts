@@ -32,6 +32,7 @@ export interface HeartbeatActiveTrade {
     roe: number;
     tpPerc: number;
     isoWallet: number;
+    adverseMove: number;
 }
 
 export interface BotHeartbeat {
@@ -187,6 +188,7 @@ export type Position = {
     Timestamp?: Date;
     realizedPnl?: number;
     margin: number;
+    adverseMove: number;
     entryBarIndex?: number;
     closeBarIndex?: number;
     markPrice?: number;
@@ -287,3 +289,14 @@ export interface BacktestSummary {
 export type ChangePasswordResult =
     | { success: true; message: string }
     | { success: false; error: string };
+
+
+export interface CompactTradeWindowData {
+    dateLabel: string;
+    openClock: string;
+    closeClock: string;
+    duration: string;
+    isMultiDay: boolean;
+    isOpen: boolean;
+    tooltip: string;
+}

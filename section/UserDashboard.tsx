@@ -20,6 +20,7 @@ import { getUserByBotID } from '@/app/actions/user.actions';
 import { useAuth } from '@/app/AuthProvider';
 import TradingViewChart from '@/components/TradingViewChart';
 import FullScreenLoading from './FullScreenLoading';
+import TradeTimeWindow from '@/components/TradeTimeWindow';
 
 export interface UserDashboardProps {
     BotID: string;
@@ -791,6 +792,12 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                 }
 
                                 const trackFillWidth = halfWidthPercent * 0.5;
+
+                                const rawAdverseMove = isLong
+                                    ? pos.entryPrice - pos.adverseMove
+                                    : pos.adverseMove - pos.entryPrice;
+
+                                const maxAdversePercent = (rawAdverseMove / pos.entryPrice) * 100;
                                 return (
                                     <div
                                         key={`${pos.symbol}_${pos.orderId}`}
@@ -838,7 +845,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                         {/* Position Metrics 8-Column Grid */}
                                         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-4">
                                             {/* Pair & Side */}
-                                            <div className="space-y-1">
+                                            {/* <div className="space-y-1">
                                                 <span className="text-[10.5px] font-mono text-zinc-500 uppercase block">Side</span>
                                                 <div className="flex items-center gap-1.5">
                                                     <span
@@ -850,7 +857,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                                         {isLong ? 'LONG' : 'SHORT'}
                                                     </span>
                                                 </div>
-                                            </div>
+                                            </div> */}
 
                                             {/* Entry Price */}
                                             <div className="space-y-1">
@@ -901,6 +908,27 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                                             AUTO-ADD
                                                         </span>
                                                     )}
+                                                </div>
+                                            </div>
+
+                                            {/* Max Adverse % */}
+                                            <div
+                                                className="space-y-1"
+                                                title={`Max Adverse Price: $${formatCurrency(pos.adverseMove, 2)}`}
+                                            >
+                                                <span className="text-[10.5px] font-mono text-zinc-500 uppercase block">Max Adverse %</span>
+                                                <div className="flex flex-col">
+                                                    <span
+                                                        className={`font-mono text-sm font-semibold tabular-nums ${maxAdversePercent > 0 ? 'text-rose-400' : 'text-zinc-400'
+                                                            }`}
+                                                    >
+                                                        {maxAdversePercent > 0 ? `-${maxAdversePercent.toFixed(2)}%` : '0.00%'}
+                                                    </span>
+                                                    {/*
+                                                    <span className="font-mono text-[10.5px] text-zinc-500 tabular-nums">
+                                                        @ ${formatCurrency(adversePrice, priceDecimals)}
+                                                    </span>
+                                                    */}
                                                 </div>
                                             </div>
 
@@ -1070,6 +1098,78 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                         <table className="w-full text-left text-xs font-mono min-w-[780px]">
                             <thead>
                                 <tr className="border-b border-[#27272a] text-zinc-500 text-[11px] uppercase">
+                                    <th className="py-2.5 px-3">Open → Close</th>
+                                    <th className="py-2.5 px-3">Symbol</th>
+                                    <th className="py-2.5 px-3">Side</th>
+                                    <th className="py-2.5 px-3 text-right">Qty</th>
+                                    <th className="py-2.5 px-3 text-right">Gross PnL</th>
+                                    <th className="py-2.5 px-3 text-right text-amber-400">Fee (Service)</th>
+                                    <th className="py-2.5 px-3 text-right text-blue-400">Commission (Binance)</th>
+                                    <th className="py-2.5 px-3 text-right text-emerald-400">Net Profit</th>
+                                    <th className="py-2.5 px-3">Exit Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#27272a]/60">
+                                {lastTrades.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={10} className="py-6 text-center text-zinc-600 font-mono">
+                                            No trade executions recorded yet.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    lastTrades.slice(0, 15).map((t) => {
+                                        return (
+                                            <tr key={t.uid || t.orderId} className="hover:bg-zinc-900/50 transition-colors">
+                                                <td className="py-2.5 px-3 whitespace-nowrap">
+                                                    <TradeTimeWindow openTime={t.Timestamp} closeTime={t.closeTime} />
+                                                </td>
+                                                <td className="py-3 px-3 font-semibold text-white">{t.symbol}</td>
+                                                <td className="py-3 px-3">
+                                                    <span
+                                                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${t.side === Direction.Long
+                                                            ? 'text-emerald-400 bg-emerald-950/60 border-emerald-800'
+                                                            : 'text-rose-400 bg-rose-950/60 border-rose-800'
+                                                            }`}
+                                                    >
+                                                        {Direction[t.side]}
+                                                    </span>
+                                                </td>
+                                                <td className="py-3 px-3 text-right text-zinc-400 font-mono">
+                                                    {t.quantity}
+                                                </td>
+                                                <td className="py-3 px-3 text-right font-semibold font-mono">
+                                                    <span className={t.realizedProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                                                        {t.realizedProfit >= 0 ? '+' : ''}{formatCurrency((t.realizedProfit), 2)}<small> USDT</small>
+                                                    </span>
+                                                </td>
+                                                <td className="py-3 px-3 text-right text-amber-400 font-mono">
+                                                    {formatCurrency(t.serviceFee, 2)}<small> USDT</small>
+                                                </td>
+                                                <td className="py-3 px-3 text-right text-blue-400 font-mono">
+                                                    {formatCurrency(t.commission, 2)}<small> USDT</small>
+                                                </td>
+                                                <td className="py-3 px-3 text-right font-bold font-mono">
+                                                    <span className={(t.realizedProfit - (t.serviceFee + t.commission)) > 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                                                        {(t.realizedProfit - (t.serviceFee + t.commission)) > 0 ? '+' : ''}{formatCurrency(t.realizedProfit - (t.serviceFee + t.commission), 2)}<small> USDT</small>
+                                                    </span>
+                                                </td>
+                                                <td className="py-3 px-3">
+                                                    <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
+                                                        {t.Reason || 'Strategy Exit'}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* <div className="overflow-x-auto -mx-3.5 sm:mx-0 px-3.5 sm:px-0">
+                        <table className="w-full text-left text-xs font-mono min-w-[780px]">
+                            <thead>
+                                <tr className="border-b border-[#27272a] text-zinc-500 text-[11px] uppercase">
                                     <th className="py-2.5 px-3">Date / Time</th>
                                     <th className="py-2.5 px-3">Symbol</th>
                                     <th className="py-2.5 px-3">Side</th>
@@ -1144,7 +1244,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                 )}
                             </tbody>
                         </table>
-                    </div>
+                    </div> */}
                 </section>
             </main>
 

@@ -10,6 +10,7 @@ export interface ITrades {
     quantity: number;
     side: Direction;
     notional: number;
+    adverseMove: number;
     liquidationPrice: number;
     commission: number;
     BotID: string;
@@ -34,6 +35,7 @@ const Trades = new Schema<ITrades>({
     // store as number matching the Direction enum (0 = Long, 1 = Short)
     side: { type: Number, enum: [Direction.Long, Direction.Short], required: true },
     notional: { type: Number, required: true },
+    adverseMove: { type: Number, default: 0 },
     isolatedWallet: { type: Number, required: true },
     liquidationPrice: { type: Number, required: true },
     commission: { type: Number, required: true },

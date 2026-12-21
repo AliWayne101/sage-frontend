@@ -1,6 +1,6 @@
 import { DEFAULT_ASSET_PAIRS } from "./constants";
 import crypto from "crypto";
-import { BacktestTrade, TradeAnalytics } from "./interfaces";
+import { BacktestTrade, CompactTradeWindowData, TradeAnalytics } from "./interfaces";
 import { ITrades } from "./schema/trades";
 import { CustomLineChartInsideData } from "./components/CustomLineChart";
 export function formatCurrency(amount: number, decimals: number = 2): string {
@@ -160,3 +160,110 @@ export const ConstructAnalytics = (trades: (ITrades | BacktestTrade)[], days: nu
         }
     };
 };
+
+
+export function formatTradeDuration(
+    openTime?: string | Date | null,
+    closeTime?: string | Date | null
+): string {
+    if (!openTime || !closeTime) return '—';
+    const start = new Date(openTime).getTime();
+    const end = new Date(closeTime).getTime();
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '—';
+
+    const totalMinutes = Math.floor((end - start) / 60000);
+    if (totalMinutes < 1) return '<1m';
+
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+}
+
+export function formatCompactTradeWindow(
+    openTime?: string | Date | null,
+    closeTime?: string | Date | null
+): CompactTradeWindowData {
+    const openDate = openTime ? new Date(openTime) : null;
+    const closeDate = closeTime ? new Date(closeTime) : null;
+    const validOpen = openDate && Number.isFinite(openDate.getTime()) ? openDate : null;
+    const validClose = closeDate && Number.isFinite(closeDate.getTime()) ? closeDate : null;
+
+    const fmtTime = (d: Date) =>
+        d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const fmtShortDate = (d: Date) =>
+        d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const fmtFull = (d: Date) =>
+        d.toLocaleString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false,
+        });
+
+    if (!validOpen && !validClose) {
+        return {
+            dateLabel: 'N/A',
+            openClock: '--:--',
+            closeClock: '--:--',
+            duration: '—',
+            isMultiDay: false,
+            isOpen: false,
+            tooltip: 'Timestamps unavailable',
+        };
+    }
+
+    if (validOpen && !validClose) {
+        return {
+            dateLabel: fmtShortDate(validOpen),
+            openClock: fmtTime(validOpen),
+            closeClock: 'Open',
+            duration: 'Live',
+            isMultiDay: false,
+            isOpen: true,
+            tooltip: `Opened: ${fmtFull(validOpen)} · Position still open`,
+        };
+    }
+
+    if (!validOpen && validClose) {
+        return {
+            dateLabel: fmtShortDate(validClose),
+            openClock: '--:--',
+            closeClock: fmtTime(validClose),
+            duration: '—',
+            isMultiDay: false,
+            isOpen: false,
+            tooltip: `Closed: ${fmtFull(validClose)}`,
+        };
+    }
+
+    const openDayStr = fmtShortDate(validOpen!);
+    const closeDayStr = fmtShortDate(validClose!);
+    const isSameDay =
+        validOpen!.getFullYear() === validClose!.getFullYear() &&
+        validOpen!.getMonth() === validClose!.getMonth() &&
+        validOpen!.getDate() === validClose!.getDate();
+    const isSameMonth =
+        validOpen!.getFullYear() === validClose!.getFullYear() &&
+        validOpen!.getMonth() === validClose!.getMonth();
+
+    const dateLabel = isSameDay
+        ? openDayStr
+        : isSameMonth
+            ? `${openDayStr}→${validClose!.getDate()}`
+            : `${openDayStr}→${closeDayStr}`;
+
+    const duration = formatTradeDuration(validOpen, validClose);
+
+    return {
+        dateLabel,
+        openClock: fmtTime(validOpen!),
+        closeClock: fmtTime(validClose!),
+        duration,
+        isMultiDay: !isSameDay,
+        isOpen: false,
+        tooltip: `Open: ${fmtFull(validOpen!)}\nClose: ${fmtFull(validClose!)}\nDuration: ${duration}`,
+    };
+}

@@ -7,6 +7,7 @@ import { ITrades } from '@/schema/trades';
 import { formatCurrency } from '@/utils';
 import Footer from './Footer';
 import { getUserTrades } from '@/app/actions/trades.actions';
+import TradeTimeWindow from '@/components/TradeTimeWindow';
 
 export interface UserTradesProps {
     targetUser: IUserInfoRuntime | null
@@ -395,11 +396,11 @@ const Trades = ({ targetUser }: UserTradesProps) => {
                         <table className="w-full text-left text-xs font-mono min-w-[780px]">
                             <thead>
                                 <tr className="border-b border-[#27272a] text-zinc-500 text-[11px] uppercase">
-                                    <th className="py-2.5 px-3">Date / Time</th>
+                                    <th className="py-2.5 px-3">Open → Close</th>
                                     <th className="py-2.5 px-3">Symbol</th>
                                     <th className="py-2.5 px-3">Side</th>
-                                    <th className="py-2.5 px-3 text-right">Profit %</th>
                                     <th className="py-2.5 px-3 text-right">Qty</th>
+                                    <th className="py-2.5 px-3 text-right text-rose-400">Max Adverse %</th>
                                     <th className="py-2.5 px-3 text-right">Gross PnL</th>
                                     <th className="py-2.5 px-3 text-right text-amber-400">Fee (Service)</th>
                                     <th className="py-2.5 px-3 text-right text-blue-400">Commission (Binance)</th>
@@ -410,7 +411,7 @@ const Trades = ({ targetUser }: UserTradesProps) => {
                             <tbody className="divide-y divide-[#27272a]/60">
                                 {userTrades.length === 0 ? (
                                     <tr>
-                                        <td colSpan={10} className="py-8 text-center text-zinc-500 font-mono space-y-1">
+                                        <td colSpan={11} className="py-8 text-center text-zinc-500 font-mono space-y-1">
                                             <p className="text-zinc-400 font-semibold">No trade executions found for this date range.</p>
                                             <p className="text-[11px] text-zinc-600">
                                                 Try selecting another date, or click &quot;All History&quot; to review previous records.
@@ -426,19 +427,17 @@ const Trades = ({ targetUser }: UserTradesProps) => {
                                         const net = (t.realizedProfit - fee - comm) || 0;
                                         const isNetPositive = net >= 0;
 
-                                        const formattedDate = t.Timestamp
-                                            ? new Date(t.Timestamp).toLocaleString('en-US', {
-                                                month: 'short',
-                                                day: 'numeric',
-                                                hour: '2-digit',
-                                                minute: '2-digit',
-                                                second: '2-digit',
-                                            })
-                                            : 'N/A';
+                                        const rawAdverseMove = isLong
+                                            ? t.entryPrice - t.adverseMove
+                                            : t.adverseMove - t.entryPrice;
+
+                                        const maxAdversePct = (rawAdverseMove / t.entryPrice) * 100;
 
                                         return (
-                                            <tr key={t.uid + t.orderId} className="hover:bg-zinc-900/50 transition-colors">
-                                                <td className="py-3 px-3 text-zinc-400 text-[11px] whitespace-nowrap">{formattedDate}</td>
+                                            <tr key={t.uid || t.orderId} className="hover:bg-zinc-900/50 transition-colors">
+                                                <td className="py-2.5 px-3 whitespace-nowrap">
+                                                    <TradeTimeWindow openTime={t.Timestamp} closeTime={t.closeTime} />
+                                                </td>
                                                 <td className="py-3 px-3 font-semibold text-white">{t.symbol}</td>
                                                 <td className="py-3 px-3">
                                                     <span
@@ -450,11 +449,18 @@ const Trades = ({ targetUser }: UserTradesProps) => {
                                                         {isLong ? 'LONG' : 'SHORT'}
                                                     </span>
                                                 </td>
-                                                <td className="py-3 px-3 text-right text-zinc-300 font-mono">
-                                                    {(((t.realizedProfit) / t.notional) * 100) > 0 ? "+" : ""}{((Math.abs(t.realizedProfit) / t.notional) * 100).toFixed(2)}%
-                                                </td>
-                                                <td className="py-3 px-3 text-right text-zinc-400 font-mono">
+                                                <td className="py-3 px-3 text-right text-zinc-400 font-mono tabular-nums">
                                                     {t.quantity}
+                                                </td>
+                                                <td
+                                                    className="py-3 px-3 text-right font-mono tabular-nums"
+                                                    title={`Max Adverse Price: $${formatCurrency(t.adverseMove, 2)}`}
+                                                >
+                                                    <div className="flex flex-col items-end leading-tight">
+                                                        <span className={maxAdversePct > 0 ? 'text-rose-400 font-semibold' : 'text-zinc-500'}>
+                                                            {maxAdversePct > 0 ? `-${maxAdversePct.toFixed(2)}%` : '0.00%'}
+                                                        </span>
+                                                    </div>
                                                 </td>
                                                 <td className="py-3 px-3 text-right font-semibold font-mono">
                                                     <span className={gross >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
