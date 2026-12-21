@@ -1101,6 +1101,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                     <th className="py-2.5 px-3">Open → Close</th>
                                     <th className="py-2.5 px-3">Symbol</th>
                                     <th className="py-2.5 px-3">Side</th>
+                                    <th className="py-2.5 px-3 text-right">Gross Profit %</th>
                                     <th className="py-2.5 px-3 text-right">Qty</th>
                                     <th className="py-2.5 px-3 text-right">Gross PnL</th>
                                     <th className="py-2.5 px-3 text-right text-amber-400">Fee (Service)</th>
@@ -1133,6 +1134,9 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                                     >
                                                         {Direction[t.side]}
                                                     </span>
+                                                </td>
+                                                <td className="py-3 px-3 text-right text-zinc-300 font-mono">
+                                                    {(((t.realizedProfit) / (t.notional ?? t.isolatedWallet)) * 100) > 0 ? "+" : "-"}{((Math.abs(t.realizedProfit) / (t.notional ?? t.isolatedWallet)) * 100).toFixed(2)}%
                                                 </td>
                                                 <td className="py-3 px-3 text-right text-zinc-400 font-mono">
                                                     {t.quantity}
