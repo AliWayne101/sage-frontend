@@ -1063,10 +1063,10 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                 <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                     <CustomLineChart
                         title="Cumulative Realized PnL"
-                        description="Net profit curve across closed futures trades"
-                        overviewTitle="Total Net:"
+                        description="Profit curve across closed futures trades"
+                        overviewTitle="Total:"
                         overviewData={`
-                            ${(tradeAnalytics.cumulativePnlData.reduce((acc, item) => acc + (item.value2 ?? 0), 0) ?? 0) > 0 ? "+" : "-"}
+                            ${(tradeAnalytics.cumulativePnlData.reduce((acc, item) => acc + (item.value2 ?? 0), 0) ?? 0) > 0 ? "+" : ""}
                             ${formatCurrency(tradeAnalytics.cumulativePnlData.reduce((acc, item) => acc + (item.value2 ?? 0), 0) ?? 0, 2)} USDT`
                         }
                         data={tradeAnalytics.cumulativePnlData}

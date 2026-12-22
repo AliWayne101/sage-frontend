@@ -1,13 +1,14 @@
 "use client"
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Calendar, Download, Filter, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Direction, IUserInfoRuntime, TradeMetrics } from '@/interfaces';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Direction, IUserInfoRuntime, TradeAnalytics, TradeMetrics } from '@/interfaces';
 import { ITrades } from '@/schema/trades';
-import { formatCurrency } from '@/utils';
+import { ConstructAnalytics, ConstructAnalyticsOptions, formatCurrency } from '@/utils';
 import Footer from './Footer';
 import { getUserTrades } from '@/app/actions/trades.actions';
 import TradeTimeWindow from '@/components/TradeTimeWindow';
+import CustomLineChart from '@/components/CustomLineChart';
 
 export interface UserTradesProps {
     targetUser: IUserInfoRuntime | null
@@ -18,9 +19,18 @@ const Trades = ({ targetUser }: UserTradesProps) => {
     const [userTrades, setUserTrades] = useState<ITrades[]>([]);
     const [activePreset, setActivePreset] = useState<'today' | 'yesterday' | '7days' | 'all'>("today");
     const [loading, setLoading] = useState(false);
+    const requestSeqRef = useRef(0);
     const [targetDates, setTargetDates] = useState({
         fromDate: todayStr,
         toDate: todayStr
+    });
+    const [tradeAnalytics, setTradeAnalytics] = useState<TradeAnalytics>({
+        cumulativePnlData: [],
+        breakdownData: {
+            chartData: [],
+            totalFees: 0,
+            totalNetPnl: 0
+        }
     });
 
     const router = useRouter();
@@ -137,16 +147,47 @@ const Trades = ({ targetUser }: UserTradesProps) => {
         setActivePreset(preset);
     }
 
+    const fetchTrades = useCallback(async () => {
+        const botId = targetUser?.BotID?.trim();
+        if (!botId) return;
+
+        const seq = ++requestSeqRef.current;
+        setLoading(true);
+
+        try {
+            const _trades = await getUserTrades(botId, targetDates);
+            if (seq !== requestSeqRef.current) return;
+
+            const hasRange = Boolean(targetDates.fromDate?.trim() && targetDates.toDate?.trim());
+            let days = 1;
+
+            if (hasRange) {
+                const _toDate = new Date(`${targetDates.toDate.trim().slice(0, 10)}T00:00:00.000+05:00`);
+                const _fromDate = new Date(`${targetDates.fromDate.trim().slice(0, 10)}T00:00:00.000+05:00`);
+                const rawDays =
+                    (Date.UTC(_toDate.getFullYear(), _toDate.getMonth(), _toDate.getDate()) -
+                        Date.UTC(_fromDate.getFullYear(), _fromDate.getMonth(), _fromDate.getDate())) /
+                    86400000;
+                days = Math.max(1, rawDays + 1);
+            }
+
+            const analyticsOptions: ConstructAnalyticsOptions = hasRange
+                ? { anchorEndDate: targetDates.toDate, timeZone: 'Asia/Karachi', spanMode: 'fixed' }
+                : { timeZone: 'Asia/Karachi', spanMode: 'trades' };
+
+            const analyticsData = ConstructAnalytics(_trades, days, analyticsOptions);
+            setTradeAnalytics(analyticsData);
+            setUserTrades(_trades);
+        } finally {
+            if (seq === requestSeqRef.current) {
+                setLoading(false);
+            }
+        }
+    }, [targetDates, targetUser?.BotID]);
+
     useEffect(() => {
         fetchTrades();
-    }, [activePreset])
-
-    const fetchTrades = async () => {
-        setLoading(true);
-        const _trades = await getUserTrades(targetUser?.BotID || "", targetDates);
-        setUserTrades(_trades);
-        setLoading(false);
-    }
+    }, [fetchTrades]);
 
     const handleApplyFilter = (e?: React.FormEvent) => {
         e?.preventDefault();
@@ -375,6 +416,23 @@ const Trades = ({ targetUser }: UserTradesProps) => {
                         </span>
                     </div>
                 </section>
+
+                {/* Linechart data */}
+                {userTrades.length > 0 && activePreset !== "all" && (
+                    <section className="bg-[#121214] border border-[#27272a] rounded-lg p-3.5 sm:p-5">
+                        <div className="">
+                            <CustomLineChart
+                                title={'Cumulative Realized PnL'}
+                                description={'Net Profit curve across closed trades'}
+                                overviewTitle={'Total:'}
+                                overviewData={`${formatCurrency(tradeAnalytics.cumulativePnlData.reduce((acc, item) => acc + (item.value2 ?? 0), 0) ?? 0, 2)} USDT`}
+                                data={tradeAnalytics.cumulativePnlData}
+                                valueLabel="Cumulative PnL"
+                                valueFormatter={(value) => `${value} USDT`}
+                            />
+                        </div>
+                    </section>
+                )}
 
                 {/* Detailed Trades Table */}
                 <section className="bg-[#121214] border border-[#27272a] rounded-lg p-3.5 sm:p-5">

@@ -67,100 +67,136 @@ export function formatTradeTimestamp(timestamp?: number | string): string {
     return `${year}-${month}-${day} ${hours}:${mins}`;
 }
 
-export const ConstructAnalytics = (trades: (ITrades | BacktestTrade)[], days: number): TradeAnalytics => {
-    const now = new Date();
-    const startDate = new Date(now);
-    startDate.setDate(now.getDate() - (days - 1));
-    startDate.setHours(0, 0, 0, 0);
+export interface ConstructAnalyticsOptions {
+    anchorEndDate?: string | Date;
+    timeZone?: string;
+    spanMode?: 'fixed' | 'trades';
+}
 
-    const dailyMap = new Map<string, { fee: number; netPnl: number; grossPnl: number }>();
+const MS_PER_DAY = 86_400_000;
 
-    for (let i = 0; i < days; i++) {
-        const d = new Date(startDate);
-        d.setDate(d.getDate() + i);
+const toUtcDateKey = (date: Date, timeZone: string): string => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).formatToParts(date);
 
-        const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        dailyMap.set(dateKey, { fee: 0, netPnl: 0, grossPnl: 0 });
+    const y = parts.find((p) => p.type === 'year')?.value ?? '1970';
+    const m = parts.find((p) => p.type === 'month')?.value ?? '01';
+    const d = parts.find((p) => p.type === 'day')?.value ?? '01';
+    return `${y}-${m}-${d}`;
+};
+
+const parseTradeTime = (t: ITrades | BacktestTrade): Date | null => {
+    const raw =
+        ('closeTime' in t && t.closeTime) ||
+        ('Timestamp' in t && t.Timestamp) ||
+        ('entryTime' in t && t.entryTime);
+    if (!raw) return null;
+    const d = typeof raw === 'number' ? new Date(raw < 1e11 ? raw * 1000 : raw) : new Date(raw);
+    return Number.isFinite(d.getTime()) ? d : null;
+};
+
+export const ConstructAnalytics = (
+    trades: (ITrades | BacktestTrade)[],
+    days: number,
+    options: ConstructAnalyticsOptions = {}
+): TradeAnalytics => {
+    const timeZone = options.timeZone ?? 'Asia/Karachi';
+    const parsedDates = trades.map(parseTradeTime).filter((d): d is Date => d !== null);
+
+    let bucketCount = Math.max(1, Math.floor(days) || 1);
+    let endKey: string;
+
+    if (options.spanMode === 'trades' && parsedDates.length > 0) {
+        const keys = parsedDates.map((d) => toUtcDateKey(d, timeZone)).sort();
+        const [minY, minM, minD] = keys[0].split('-').map(Number);
+        endKey = keys[keys.length - 1];
+        const [maxY, maxM, maxD] = endKey.split('-').map(Number);
+        const span = (Date.UTC(maxY, maxM - 1, maxD) - Date.UTC(minY, minM - 1, minD)) / MS_PER_DAY + 1;
+        bucketCount = Math.min(Math.max(1, span), 366);
+    } else if (options.anchorEndDate) {
+        const anchor =
+            typeof options.anchorEndDate === 'string'
+                ? new Date(`${options.anchorEndDate.trim().slice(0, 10)}T12:00:00.000+05:00`)
+                : options.anchorEndDate;
+        endKey = Number.isFinite(anchor.getTime())
+            ? toUtcDateKey(anchor, timeZone)
+            : toUtcDateKey(new Date(), timeZone);
+    } else {
+        endKey = toUtcDateKey(new Date(), timeZone);
     }
 
-    trades.forEach((t) => {
-        const rawTime = ('Timestamp' in t && t.Timestamp) || ('entryTime' in t && t.entryTime);
+    const [endY, endM, endD] = endKey.split('-').map(Number);
+    const endUtcMs = Date.UTC(endY, endM - 1, endD);
 
-        if (!rawTime) return;
+    const dailyMap = new Map<string, { fee: number; netPnl: number; grossPnl: number }>();
+    for (let i = bucketCount - 1; i >= 0; i--) {
+        const d = new Date(endUtcMs - i * MS_PER_DAY);
+        const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        dailyMap.set(key, { fee: 0, netPnl: 0, grossPnl: 0 });
+    }
 
-        const tradeDate = typeof rawTime === 'number'
-            ? new Date(rawTime < 1e11 ? rawTime * 1000 : rawTime)
-            : new Date(rawTime);
+    for (const t of trades) {
+        const tradeDate = parseTradeTime(t);
+        if (!tradeDate) continue;
 
-        const dateKey = `${tradeDate.getFullYear()}-${String(tradeDate.getMonth() + 1).padStart(2, '0')}-${String(tradeDate.getDate()).padStart(2, '0')}`;
+        const key = toUtcDateKey(tradeDate, timeZone);
+        const bucket = dailyMap.get(key);
+        if (!bucket) continue;
 
-        let grossPnl = 0;
-        let feeVal = 0;
+        const grossPnl = 'grossPnl' in t ? (t.grossPnl || 0) : (t.realizedProfit || 0);
+        const feeVal =
+            'grossPnl' in t
+                ? (t.commission || 0)
+                : (t.commission || 0) + (t.serviceFee || 0);
 
-        if ('grossPnl' in t) {
-            // BacktestTrade structure
-            grossPnl = t.grossPnl || 0;
-            feeVal = t.commission || 0;
-        } else {
-            // ITrades structure
-            grossPnl = t.realizedProfit || 0;
-            feeVal = (t.commission || 0) + (t.serviceFee || 0);
-        }
-
-        const netProfit = grossPnl - feeVal;
-
-        if (dailyMap.has(dateKey)) {
-            const current = dailyMap.get(dateKey)!;
-            dailyMap.set(dateKey, {
-                fee: current.fee + feeVal,
-                netPnl: current.netPnl + netProfit,
-                grossPnl: current.grossPnl + grossPnl
-            });
-        }
-    });
+        bucket.grossPnl += grossPnl;
+        bucket.fee += feeVal;
+        bucket.netPnl += grossPnl - feeVal;
+    }
 
     let runningGrossPnl = 0;
     let totalFees = 0;
-
     const cumulativePnlData: CustomLineChartInsideData[] = [];
     const breakdownChartData: { day: string; fee: number; pnl: number }[] = [];
 
-    Array.from(dailyMap.entries()).forEach(([dateStr, metrics], idx) => {
-        runningGrossPnl += metrics.grossPnl;
-        totalFees += metrics.fee;
+    Array.from(dailyMap.entries()).forEach(([dateStr, m], idx) => {
+        runningGrossPnl += m.grossPnl;
+        totalFees += m.fee;
 
-        const [year, month, day] = dateStr.split('-').map(Number);
-        const formattedDate = new Date(year, month - 1, day).toLocaleDateString('en-US', {
+        const [y, mo, da] = dateStr.split('-').map(Number);
+        const label = new Date(Date.UTC(y, mo - 1, da)).toLocaleDateString('en-US', {
+            timeZone: 'UTC',
             month: 'short',
             day: 'numeric',
         });
 
         cumulativePnlData.push({
             id: idx + 1,
-            date: formattedDate,
-            value: parseFloat(runningGrossPnl.toFixed(2)),
-            value2: parseFloat(metrics.grossPnl.toFixed(2))
+            date: label,
+            value: Number(runningGrossPnl.toFixed(2)),
+            value2: Number(m.grossPnl.toFixed(2)),
         });
 
         breakdownChartData.push({
-            day: formattedDate,
-            fee: parseFloat(metrics.fee.toFixed(3)),
-            pnl: parseFloat(metrics.netPnl.toFixed(2))
+            day: label,
+            fee: Number(m.fee.toFixed(3)),
+            pnl: Number(m.netPnl.toFixed(2)),
         });
     });
-
-    const totalNetPnl = runningGrossPnl - totalFees;
 
     return {
         cumulativePnlData,
         breakdownData: {
             chartData: breakdownChartData,
-            totalNetPnl: parseFloat(totalNetPnl.toFixed(2)),
-            totalFees: parseFloat(totalFees.toFixed(3))
-        }
+            totalNetPnl: Number((runningGrossPnl - totalFees).toFixed(2)),
+            totalFees: Number(totalFees.toFixed(3)),
+        },
     };
-};
-
+}
 
 export function formatTradeDuration(
     openTime?: string | Date | null,

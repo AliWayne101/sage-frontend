@@ -83,13 +83,17 @@ export const generateDailyTradeAnalytics = async (
         Timestamp: { $gte: startDate }
     }).sort({ Timestamp: 1 }).lean();
 
-    const analytics = ConstructAnalytics(trades, days);
+    const analytics = ConstructAnalytics(trades, days, {
+        anchorEndDate: now,
+        timeZone: 'Asia/Karachi',
+        spanMode: 'fixed',
+    });
     return analytics;
 };
 
 export const getUserTrades = async (botID: string, targetDates: { fromDate: string, toDate: string }): Promise<ITrades[]> => {
     await connectDB();
-    if (!botID.trim()) return [];
+    if (!botID?.trim()) return [];
 
     const session = await getSession();
     if (!session) return [];
