@@ -419,19 +419,15 @@ const Trades = ({ targetUser }: UserTradesProps) => {
 
                 {/* Linechart data */}
                 {userTrades.length > 0 && activePreset !== "all" && (
-                    <section className="bg-[#121214] border border-[#27272a] rounded-lg p-3.5 sm:p-5">
-                        <div className="">
-                            <CustomLineChart
-                                title={'Cumulative Realized PnL'}
-                                description={'Net Profit curve across closed trades'}
-                                overviewTitle={'Total:'}
-                                overviewData={`${formatCurrency(tradeAnalytics.cumulativePnlData.reduce((acc, item) => acc + (item.value2 ?? 0), 0) ?? 0, 2)} USDT`}
-                                data={tradeAnalytics.cumulativePnlData}
-                                valueLabel="Cumulative PnL"
-                                valueFormatter={(value) => `${value} USDT`}
-                            />
-                        </div>
-                    </section>
+                    <CustomLineChart
+                        title={'Cumulative Realized PnL'}
+                        description={'Net Profit curve across closed trades'}
+                        overviewTitle={'Total:'}
+                        overviewData={`${formatCurrency(tradeAnalytics.cumulativePnlData.reduce((acc, item) => acc + (item.value2 ?? 0), 0) ?? 0, 2)} USDT`}
+                        data={tradeAnalytics.cumulativePnlData}
+                        valueLabel="PnL"
+                        valueFormatter={(value) => `${value} USDT`}
+                    />
                 )}
 
                 {/* Detailed Trades Table */}
