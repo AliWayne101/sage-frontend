@@ -132,7 +132,7 @@ const Trades = ({ targetUser }: UserTradesProps) => {
             from = yest.toISOString().split('T')[0];
             to = from;
         } else if (preset === '7days') {
-            const past = new Date(now.getTime() - 7 * 86400000);
+            const past = new Date(now.getTime() - 6 * 86400000);
             from = past.toISOString().split('T')[0];
             to = todayStr;
         } else if (preset === 'all') {
