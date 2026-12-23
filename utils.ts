@@ -67,6 +67,15 @@ export function formatTradeTimestamp(timestamp?: number | string): string {
     return `${year}-${month}-${day} ${hours}:${mins}`;
 }
 
+export function formatDurationMinutes(totalMinutes: number): string {
+    if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) return '0h 00m';
+    const rounded = Math.round(totalMinutes);
+    if (rounded < 1) return '<1m';
+    const hours = Math.floor(rounded / 60);
+    const minutes = rounded % 60;
+    return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+}
+
 export interface ConstructAnalyticsOptions {
     anchorEndDate?: string | Date;
     timeZone?: string;

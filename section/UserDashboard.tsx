@@ -621,7 +621,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
                                 <button
                                     onClick={() => {
                                         setUserDropdownOpen(false);
-                                        router.push('/user-settings');
+                                        router.push('/user-security');
                                     }}
                                     className="w-full text-left px-3 py-2 hover:bg-zinc-800/80 text-zinc-300 flex items-center gap-2"
                                 >

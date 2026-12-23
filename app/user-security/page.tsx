@@ -16,7 +16,7 @@ function formatSecretGroups(secret: string): string {
     return secret.replace(/(.{4})/g, '$1 ').trim();
 }
 
-const UserSettings = () => {
+const UserSecurity = () => {
     const [statusError, setStatusError] = useState<string | null>(null);
     const [User, setUser] = useState<IUserInfoRuntime | null>(null);
     const [isLoadingStatus, setIsLoadingStatus] = useState(true);
@@ -300,7 +300,7 @@ const UserSettings = () => {
                     <div className="h-4 w-px bg-zinc-800 hidden sm:block" />
                     <div className="min-w-0">
                         <h1 className="text-sm font-semibold text-white tracking-tight truncate">
-                            User Settings
+                            User Security
                         </h1>
                     </div>
                 </div>
@@ -776,4 +776,4 @@ const UserSettings = () => {
     )
 }
 
-export default UserSettings
+export default UserSecurity

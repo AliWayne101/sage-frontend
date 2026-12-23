@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     description: 'Manage Binance API keys, leverage parameters, risk controls, and execution environment.',
 };
 
-const UserSettingsLayout = async ({ children }: { children: React.ReactNode }) => {
+const UserSecurityLayout = async ({ children }: { children: React.ReactNode }) => {
     const session = await getSession();
     const user = session?.user ?? null;
     if (!user) {
@@ -27,4 +27,4 @@ const UserSettingsLayout = async ({ children }: { children: React.ReactNode }) =
     )
 }
 
-export default UserSettingsLayout
+export default UserSecurityLayout

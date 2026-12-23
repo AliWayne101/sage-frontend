@@ -1,4 +1,5 @@
 import { CustomLineChartInsideData } from "./components/CustomLineChart";
+import { ITransaction } from "./schema/transactions";
 import { IBinanceAPIKey, IUserInfo } from "./schema/users";
 
 export interface SessionUser {
@@ -299,4 +300,40 @@ export interface CompactTradeWindowData {
     isMultiDay: boolean;
     isOpen: boolean;
     tooltip: string;
+}
+
+export interface AnalyticsSummary {
+    totalTrades: number;
+    winningTrades: number;
+    losingTrades: number;
+    winRate: number;
+    profitFactor: number;
+    totalInvestedMargin: number;
+    totalNotionalVolume: number;
+    reinvestmentMultiple: number;
+    totalGrossProfit: number;
+    totalCommission: number;
+    totalNetProfit: number; // Gross profit minus exchange commission (pre-Sage fee)
+    totalSageFee: number; // Computed at feeRate% of positive net profit
+    operatorNetAfterFee: number;
+    avgTradeNetProfit: number;
+    avgWin: number;
+    avgLoss: number;
+    largestWin: number;
+    largestLoss: number;
+    avgHoldMinutes: number;
+    avgMaxAdversePercent: number;
+    worstMaxAdversePercent: number;
+    sideBreakdown: {
+        long: sideBreakdownAnalticsSummary,
+        short: sideBreakdownAnalticsSummary
+    };
+    transactions: ITransaction[];
+}
+
+export interface sideBreakdownAnalticsSummary {
+    tradesCount: number;
+    netProfit: number;
+    winRate: number;
+    investedMargin: number;
 }

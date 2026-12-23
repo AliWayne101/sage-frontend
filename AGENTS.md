@@ -54,7 +54,7 @@ sage-frontend/
 │   ├── inspect/[botid]/               # SUPER-only live dashboard for target BotID
 │   ├── settings/                      # Bot config (strategy, pairs, leverage, mode, API keys)
 │   ├── trades/ & trades/[botid]/      # Trade execution history & performance metrics
-│   ├── user-settings/                 # Password change & Google Authenticator 2FA management
+│   ├── user-security/                 # Password change & Google Authenticator 2FA management
 │   ├── verify-2fa/                    # 2FA TOTP / recovery-code verification screen
 │   ├── AuthProvider.tsx               # SessionProvider + useAuth() context
 │   ├── globals.css                    # Tailwind v4 base styles & dark scrollbar rules
@@ -135,7 +135,7 @@ sage-frontend/
 
 ### Route & Server Action Authorization
 - **Server-Component Layout Guards (`app/*/layout.tsx`):**
-  - Authenticated user routes (`dashboard`, `settings`, `user-settings`, `fees`, `trades`, `backtest`): redirect to `/` if `!user`, and redirect to `/verify-2fa` if `user.requiresTwoFactor && !user.twoFactorVerified`.
+  - Authenticated user routes (`dashboard`, `settings`, `user-security`, `fees`, `trades`, `backtest`): redirect to `/` if `!user`, and redirect to `/verify-2fa` if `user.requiresTwoFactor && !user.twoFactorVerified`.
   - `SUPER` routes (`fleet`, `inspect/[botid]`, `fees/[botid]`, `trades/[botid]`): enforce `user.accountType === SUPER_USER_ROLE` (`"SUPER"`) + 2FA gate (`create/layout.tsx` enforces `SUPER` without the 2FA redirect).
 - **Server Action Guards (`app/actions/*.ts`):**
   - Every action that reads/mutates user, trade, transaction, or backend state must call `getSession()` and verify ownership (`session.user.email === targetEmail` or `session.user.uid === botID`) or `session.user.accountType === SUPER_USER_ROLE` (`"SUPER"`).

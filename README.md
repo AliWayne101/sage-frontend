@@ -14,7 +14,7 @@ SAGE Frontend is the Next.js operator dashboard and control terminal for the SAG
   - Polls the SAGE backend heartbeat every 3 seconds (`LOAD_INTERVAL` in `constants.ts`) for live wallet balance, bot status, active positions (unrealized PnL, ROE, mark price, liquidation buffer), and streaming execution logs (`components/LogTerminal.tsx`).
   - Interactive candlestick & volume chart (`components/TradingViewChart.tsx` via `lightweight-charts`) with active position price lines and trade markers.
   - Real-time operational controls: pause/resume trading (`halt`), restart bot (`restart`), and force-close active positions (`forceClose`) with confirmation modals (`components/ConfirmationModal.tsx`).
-- **Strategy, Risk & Execution Configuration (`/settings`, `/user-settings`):**
+- **Strategy, Risk & Execution Configuration (`/settings`, `/user-security`):**
   - Configure primary and secondary trading pairs (`DEFAULT_ASSET_PAIRS`, `DEFAULT_SECONDARY_PAIRS`), leverage, strategy assignment, `AvoidLiquidation`, `TPTrailing`, and `Sandbox` / `Demo` / `Live` execution modes.
   - Manage encrypted Binance Futures API key pairs (`AES-256-GCM` via `lib/encryption.ts`), account passwords, and 2FA setup/rotation.
 - **Backtest Analytics & PDF Audit Export (`/backtest`, `lib/pdfGenerator/backtest.ts`):**
@@ -87,7 +87,7 @@ sage-frontend/
 │   │   │   └── page.tsx
 │   │   ├── layout.tsx
 │   │   └── page.tsx
-│   ├── user-settings/                 # Password management & 2FA authenticator setup
+│   ├── user-security/                 # Password management & 2FA authenticator setup
 │   │   ├── layout.tsx
 │   │   └── page.tsx
 │   ├── verify-2fa/                    # TOTP / recovery-code verification gate
@@ -151,7 +151,7 @@ sage-frontend/
 | `/verify-2fa` | Authenticated (pending 2FA) | 6-digit TOTP or recovery-code challenge before accessing terminal routes |
 | `/dashboard` | User & Superuser | Live bot telemetry, candlestick chart, active positions, logs, and controls |
 | `/settings` | User & Superuser | Strategy, symbol/secondary symbol, leverage, risk toggles, mode switch, and Binance API keys |
-| `/user-settings` | User & Superuser | Password change and Google Authenticator 2FA enable/rotate/disable |
+| `/user-security` | User & Superuser | Password change and Google Authenticator 2FA enable/rotate/disable |
 | `/backtest` | User & Superuser | Historical backtest leaderboard, analytics, strategy application, and PDF export |
 | `/trades` | User & Superuser | Personal trade history and PnL/commission/win-rate metrics |
 | `/fees` | User & Superuser | Personal unpaid service fees and withdrawal transaction history |
