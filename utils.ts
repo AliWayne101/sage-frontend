@@ -1,8 +1,9 @@
 import { DEFAULT_ASSET_PAIRS } from "./constants";
 import crypto from "crypto";
-import { BacktestTrade, CompactTradeWindowData, TradeAnalytics } from "./interfaces";
+import { BacktestTrade, CompactTradeWindowData, ProfileAnalytics, TradeAnalytics } from "./interfaces";
 import { ITrades } from "./schema/trades";
 import { CustomLineChartInsideData } from "./components/CustomLineChart";
+import { PieChartSlice } from "./components/CustomPieChart";
 export function formatCurrency(amount: number, decimals: number = 2): string {
     return new Intl.NumberFormat('en-US', {
         style: 'decimal',
@@ -311,4 +312,135 @@ export function formatCompactTradeWindow(
         isOpen: false,
         tooltip: `Open: ${fmtFull(validOpen!)}\nClose: ${fmtFull(validClose!)}\nDuration: ${duration}`,
     };
+}
+export const ConstructProfileAnalytics = (
+    trades: ITrades[],
+    days: number,
+    options: ConstructAnalyticsOptions = {}
+): ProfileAnalytics => {
+    const timeZone = options.timeZone ?? 'Asia/Karachi';
+
+    // Single pass: keep valid parsed dates alongside their trades
+    const datedTrades: Array<{ trade: ITrades; date: Date; key: string }> = [];
+    const reasonCounts = new Map<string, number>();
+
+    for (const trade of trades) {
+        const reason = trade.Reason?.trim() || 'Unknown';
+        reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
+
+        const date = parseTradeTime(trade);
+        if (!date) continue;
+        datedTrades.push({ trade, date, key: toUtcDateKey(date, timeZone) });
+    }
+
+    let bucketCount = Math.max(1, Math.floor(days) || 1);
+    let endKey: string;
+
+    if (options.spanMode === 'trades' && datedTrades.length > 0) {
+        const keys = datedTrades.map((item) => item.key).sort();
+        const [minY, minM, minD] = keys[0].split('-').map(Number);
+        endKey = keys[keys.length - 1];
+        const [maxY, maxM, maxD] = endKey.split('-').map(Number);
+        const span = Math.round((Date.UTC(maxY, maxM - 1, maxD) - Date.UTC(minY, minM - 1, minD)) / MS_PER_DAY) + 1;
+        bucketCount = Math.min(Math.max(1, span), 366);
+    } else if (options.anchorEndDate) {
+        if (typeof options.anchorEndDate === 'string') {
+            const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(options.anchorEndDate.trim());
+            endKey = match
+                ? `${match[1]}-${match[2]}-${match[3]}`
+                : toUtcDateKey(new Date(), timeZone);
+        } else {
+            endKey = Number.isFinite(options.anchorEndDate.getTime())
+                ? toUtcDateKey(options.anchorEndDate, timeZone)
+                : toUtcDateKey(new Date(), timeZone);
+        }
+    } else {
+        endKey = toUtcDateKey(new Date(), timeZone);
+    }
+
+    const [endY, endM, endD] = endKey.split('-').map(Number);
+    const endUtcMs = Date.UTC(endY, endM - 1, endD);
+
+    const dailyMap = new Map<string, { fee: number; netPnl: number; grossPnl: number; reinvest: number }>();
+    for (let i = bucketCount - 1; i >= 0; i--) {
+        const d = new Date(endUtcMs - i * MS_PER_DAY);
+        const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        dailyMap.set(key, { fee: 0, netPnl: 0, grossPnl: 0, reinvest: 0 });
+    }
+
+    for (const { trade, key } of datedTrades) {
+        const bucket = dailyMap.get(key);
+        if (!bucket) continue;
+
+        const grossPnl = trade.realizedProfit - trade.commission;
+        const feeVal = trade.serviceFee;
+
+        bucket.reinvest += trade.isolatedWallet;
+        bucket.grossPnl += grossPnl;
+        bucket.fee += feeVal;
+        bucket.netPnl += grossPnl - feeVal;
+    }
+
+    let runningNetPnl = 0;
+    let runningGrossPnl = 0;
+    let totalFees = 0;
+    const cumulativePnlData: CustomLineChartInsideData[] = [];
+    const breakdownChartData: { day: string; fee: number; pnl: number, reinvest: number }[] = [];
+
+    let idx = 0;
+    for (const [dateStr, m] of dailyMap.entries()) {
+        idx += 1;
+        runningGrossPnl += m.grossPnl;
+        runningNetPnl += m.netPnl;
+        totalFees += m.fee;
+
+        const [y, mo, da] = dateStr.split('-').map(Number);
+        const label = new Date(Date.UTC(y, mo - 1, da)).toLocaleDateString('en-US', {
+            timeZone: 'UTC',
+            month: 'short',
+            day: 'numeric',
+        });
+
+        cumulativePnlData.push({
+            id: idx,
+            date: label,
+            value: Number(runningNetPnl.toFixed(2)),
+            value2: Number(m.grossPnl.toFixed(2)),
+        });
+
+        breakdownChartData.push({
+            day: label,
+            fee: Number(m.fee.toFixed(3)),
+            pnl: Number(m.netPnl.toFixed(2)),
+            reinvest: Number(m.reinvest.toFixed(2))
+        });
+    }
+
+    const exitReasonData: PieChartSlice[] = Array.from(reasonCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([name, value]) => ({
+            name,
+            value,
+            formattedValue: `${value} trades`,
+        }));
+
+    return {
+        cumulativePnlData,
+        breakdownData: {
+            chartData: breakdownChartData,
+            totalNetPnl: Number(runningNetPnl.toFixed(2)),
+            totalFees: Number(totalFees.toFixed(3)),
+        },
+        pieChartData: exitReasonData
+    };
+};
+
+export const spanInDays = (fromDate: string | Date, toDate: string | Date): number => {
+    const _fromDate = new Date(fromDate);
+    const _toDate = new Date(toDate);
+
+    const utcFrom = Date.UTC(_fromDate.getFullYear(), _fromDate.getMonth(), _fromDate.getDate());
+    const utcTo = Date.UTC(_toDate.getFullYear(), _toDate.getMonth(), _toDate.getDate());
+
+    return (utcTo - utcFrom) / 86400000 + 1;
 }

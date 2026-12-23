@@ -1,16 +1,11 @@
-"use client"
-import { useAuth } from '@/app/AuthProvider';
-import FullScreenLoading from '@/section/FullScreenLoading';
-import { useParams } from 'next/navigation';
 import React from 'react'
+import { useParams } from 'next/navigation';
+import ProfilePage from '../ProfilePage';
 
 const TargetUserProfile = () => {
     const params = useParams<{ botid: string }>();
     const botid = params.botid;
-    if (!botid) {
-        return <FullScreenLoading message="AUTHENTICATING SESSION..." />;
-    }
-    return "Profile"
+    return <ProfilePage BotID={botid} />
 }
 
 export default TargetUserProfile

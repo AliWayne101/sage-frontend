@@ -28,7 +28,7 @@ const CustomPieChart: React.FC<CustomPieChartProps> = ({
     overviewTitle,
     overviewData,
     data,
-    valueFormatter = (val) => `$${formatCurrency(val, 2)}`,
+    valueFormatter = (val) => `${formatCurrency(val, 2)}`,
     centerLabel,
     centerValue,
 }) => {

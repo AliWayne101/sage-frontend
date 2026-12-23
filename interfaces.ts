@@ -1,4 +1,5 @@
 import { CustomLineChartInsideData } from "./components/CustomLineChart";
+import { PieChartSlice } from "./components/CustomPieChart";
 import { ITransaction } from "./schema/transactions";
 import { IBinanceAPIKey, IUserInfo } from "./schema/users";
 
@@ -85,6 +86,10 @@ export interface TradeAnalytics {
         totalNetPnl: number;
         totalFees: number;
     };
+}
+
+export interface ProfileAnalytics extends TradeAnalytics {
+    pieChartData: PieChartSlice[]
 }
 
 export interface TradeMetrics {
@@ -307,7 +312,7 @@ export interface AnalyticsSummary {
     winningTrades: number;
     losingTrades: number;
     winRate: number;
-    profitFactor: number;
+    profitFactor: number | null;
     totalInvestedMargin: number;
     totalNotionalVolume: number;
     reinvestmentMultiple: number;

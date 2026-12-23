@@ -5,7 +5,7 @@ import CustomLineChart, { CustomLineChartInsideData } from '@/components/CustomL
 import CustomPieChart, { PieChartSlice } from '@/components/CustomPieChart';
 import { AnalyticsSummary, BotHeartbeat, Direction, IUserInfoRuntime } from '@/interfaces';
 import { formatCurrency, formatDurationMinutes } from '@/utils';
-import { AlertTriangle, ArrowLeft, ExternalLink, Key, Receipt, RefreshCw, ShieldCheck, Sliders, Lock, CheckCircle2, XCircle, Calendar, Filter, Clock, Radio } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ExternalLink, Key, Receipt, RefreshCw, ShieldCheck, Sliders, Lock, CheckCircle2, XCircle, Calendar, Filter, Clock, Radio, TrendingUp, Percent, Layers } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react'
 import Footer from './Footer';
@@ -19,16 +19,12 @@ export function getIsoDateOffset(daysAgo: number): string {
     return d.toISOString().split('T')[0];
 }
 
-const UserProfile = ({ userObj, PaidFee, summary, chartData, targetDates, error, updateTargetDates, loadData }: {
+const UserProfile = ({ userObj, summary, chartData, targetDates, error, updateTargetDates, loadData }: {
     userObj: IUserInfoRuntime,
-    PaidFee: number,
-    summary: AnalyticsSummary,
+    summary: AnalyticsSummary | undefined,
     chartData: {
         LineChartData: CustomLineChartInsideData[],
-        BarChartData: {
-            data: CustomBarChartData[],
-            metric: CustomBarChartMetric[],
-        },
+        BarChartData: CustomBarChartData[],
         PieChartData: PieChartSlice[]
     },
     targetDates: { from: string, to: string },
@@ -283,7 +279,7 @@ const UserProfile = ({ userObj, PaidFee, summary, chartData, targetDates, error,
                         </div>
                         <div className="bg-[#09090b] border border-[#27272a] rounded p-2.5">
                             <span className="text-[10px] text-zinc-500 uppercase block">Fees Paid / Unpaid</span>
-                            <span className="text-purple-300 font-bold">{formatCurrency(PaidFee, 2)} USDT</span>
+                            <span className="text-purple-300 font-bold">{formatCurrency(summary?.transactions.reduce((acc, tx) => acc + tx.Amount, 0) || 0, 2)} USDT</span>
                             <span className="text-[10px] text-amber-400 block">
                                 Due: {formatCurrency(userObj.Demo ? userObj.DemoStats.UnpaidFee : userObj.LiveStats.UnpaidFee, 2)} USDT
                             </span>
@@ -479,24 +475,46 @@ const UserProfile = ({ userObj, PaidFee, summary, chartData, targetDates, error,
                     <CustomBarChart
                         title="Daily Profit, Fee & Margin"
                         description="Toggle between daily net profit, Sage fee share, and reinvested margin"
-                        data={chartData.BarChartData.data}
-                        metrics={chartData.BarChartData.metric}
-                        defaultMetric="netProfit"
+                        data={chartData.BarChartData}
+                        metrics={[
+                            {
+                                key: 'pnl',
+                                text: 'Net Profit',
+                                color: '#10b981',
+                                icon: TrendingUp,
+                                description: 'Daily trading net profit (gross realized minus exchange commission)',
+                            },
+                            {
+                                key: 'fee',
+                                text: `Sage Fee`,
+                                color: '#a855f7',
+                                icon: Percent,
+                                description: `Platform share calculated of daily positive net profit`,
+                            },
+                            {
+                                key: 'reinvest',
+                                text: 'Reinvested',
+                                color: '#38bdf8',
+                                icon: Layers,
+                                description: 'Isolated margin invested & recycled each day',
+                            },
+                        ]}
+                        defaultMetric="pnl"
                         xDataKey="day"
                         valueFormatter={(v) => `${formatCurrency(v, 0)} USDT`}
                         overviewTitle={(key) =>
-                            key === 'sageFee' ? `Fee` : key === 'investedMargin' ? 'Reinvested:' : 'Net Total:'
+                            key === 'fee' ? `Fee` : key === 'reinvest' ? 'Reinvested:' : 'Net Total:'
                         }
                         overviewData={(key) =>
-                            key === 'sageFee'
+                            key === 'fee'
                                 ? `${formatCurrency(summary?.totalSageFee ?? 0, 2)} USDT`
-                                : key === 'investedMargin'
+                                : key === 'reinvest'
                                     ? `${formatCurrency(summary?.totalInvestedMargin ?? 0, 2)} USDT`
                                     : `${(summary?.totalNetProfit ?? 0) >= 0 ? '+' : ''}${formatCurrency(summary?.totalNetProfit ?? 0, 2)} USDT`
                         }
                         cellColor={(val, _entry, key) => {
-                            if (key === 'netProfit') return val >= 0 ? '#10b981' : '#f43f5e';
-                            if (key === 'sageFee') return '#a855f7';
+                            if (key === 'pnl') return val >= 0 ? '#10b981' : '#f43f5e';
+                            if (key === 'fee') return '#a855f7';
                             return '#38bdf8';
                         }}
                         emptyMessage="No closed trades in this date window"
