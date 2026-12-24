@@ -27,8 +27,12 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
             setUser(_user);
         }
         getUser();
-        LoadData();
     }, [BotID])
+
+    useEffect(() => {
+        if (!User) return;
+        LoadData();
+    }, [User])
 
     const UpdateTargetDate = (from: string, to: string) => {
         setTargetDates({ from, to });
@@ -152,7 +156,8 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
                 sideBreakdown: breakdown,
             };
 
-            const analytics = ConstructProfileAnalytics(trades, spanInDays(from, to))
+            const analytics = ConstructProfileAnalytics(trades, spanInDays(from, to));
+            console.log(analytics);
             setChartData(analytics);
             setError(null);
             setSummary(_summary);

@@ -255,7 +255,7 @@ const UserProfile = ({ userObj, summary, chartData, targetDates, error, updateTa
                                 <Key className="w-3 h-3 text-blue-400" />
                                 API Keys
                             </span>
-                            <span className="text-zinc-100 font-bold">{userObj.APIKeys?.length ?? 0} Configured</span>
+                            <span className="text-zinc-100 font-bold">{userObj.DecryptedAPIKeys.length ?? 0} Configured</span>
                         </div>
                         <div className="bg-[#09090b] border border-[#27272a] rounded p-2.5">
                             <span className="text-[10px] text-zinc-500 uppercase block flex items-center gap-1">
@@ -316,14 +316,14 @@ const UserProfile = ({ userObj, summary, chartData, targetDates, error, updateTa
                         <form onSubmit={handleApplyCustom} className="flex items-center gap-1.5">
                             <input
                                 type="date"
-                                value={targetDates.from}
+                                value={temporaryDates.from}
                                 onChange={(e) => setTemporaryDates({ ...temporaryDates, from: e.target.value })}
                                 className="bg-[#09090b] border border-[#27272a] rounded px-2 py-1 text-zinc-200 text-xs outline-none [color-scheme:dark]"
                             />
                             <span className="text-zinc-600">→</span>
                             <input
                                 type="date"
-                                value={targetDates.to}
+                                value={temporaryDates.to}
                                 onChange={(e) => setTemporaryDates({ ...temporaryDates, to: e.target.value })}
                                 className="bg-[#09090b] border border-[#27272a] rounded px-2 py-1 text-zinc-200 text-xs outline-none [color-scheme:dark]"
                             />
@@ -339,7 +339,7 @@ const UserProfile = ({ userObj, summary, chartData, targetDates, error, updateTa
                 </section>
 
                 {/* KPI Row */}
-                <section className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-4 font-mono">
+                <section className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-4 font-mono">
                     <div className="bg-[#121214] border border-[#27272a] rounded-lg p-3.5 space-y-1">
                         <span className="text-[10px] uppercase text-zinc-400 block">Trading Net PnL</span>
                         <div className={`text-lg font-bold ${(summary?.totalNetProfit ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
