@@ -1,6 +1,6 @@
 "use client"
 import { useAuth } from '@/app/AuthProvider';
-import CustomBarChart, { CustomBarChartData, CustomBarChartMetric } from '@/components/CustomBarChart';
+import CustomBarChart, { CustomBarChartData } from '@/components/CustomBarChart';
 import CustomLineChart, { CustomLineChartInsideData } from '@/components/CustomLineChart';
 import CustomPieChart, { PieChartSlice } from '@/components/CustomPieChart';
 import { AnalyticsSummary, BotHeartbeat, Direction, IUserInfoRuntime } from '@/interfaces';
@@ -19,7 +19,7 @@ export function getIsoDateOffset(daysAgo: number): string {
     return d.toISOString().split('T')[0];
 }
 
-const UserProfile = ({ userObj, summary, chartData, targetDates, error, updateTargetDates, loadData }: {
+const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, error }: {
     userObj: IUserInfoRuntime,
     summary: AnalyticsSummary | undefined,
     chartData: {
@@ -29,8 +29,7 @@ const UserProfile = ({ userObj, summary, chartData, targetDates, error, updateTa
     },
     targetDates: { from: string, to: string },
     error: string | null,
-    updateTargetDates: (from: string, to: string) => void,
-    loadData: () => void,
+    onApplyDates: (from: string, to: string) => void
 }) => {
     const [loading, setLoading] = useState(false);
     const [heartbeat, setHeartbeat] = useState<BotHeartbeat | undefined>(undefined);
@@ -46,7 +45,7 @@ const UserProfile = ({ userObj, summary, chartData, targetDates, error, updateTa
     const handleApplyCustom = (e: React.FormEvent) => {
         e.preventDefault();
         setActivePreset('custom');
-        loadData();
+        onApplyDates(temporaryDates.from, temporaryDates.to);
     };
 
     const handleSelectPreset = (preset: DatePreset) => {
@@ -64,8 +63,7 @@ const UserProfile = ({ userObj, summary, chartData, targetDates, error, updateTa
             nextTo = '';
         }
         setTemporaryDates({ from: nextFrom, to: nextTo });
-        updateTargetDates(nextFrom, nextTo);
-        loadData();
+        onApplyDates(nextFrom, nextTo);
     };
 
     const fetchHeartbeat = async () => {
@@ -501,7 +499,7 @@ const UserProfile = ({ userObj, summary, chartData, targetDates, error, updateTa
                         ]}
                         defaultMetric="pnl"
                         xDataKey="day"
-                        valueFormatter={(v) => `${formatCurrency(v, 0)} USDT`}
+                        valueFormatter={(v) => `${formatCurrency(v, 2)} USDT`}
                         overviewTitle={(key) =>
                             key === 'fee' ? `Fee` : key === 'reinvest' ? 'Reinvested:' : 'Net Total:'
                         }

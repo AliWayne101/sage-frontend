@@ -18,25 +18,8 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
         from: getIsoDateOffset(6),
         to: getIsoDateOffset(0)
     });
+    const initialLoadBotRef = useRef<string | null>(null);
     const requestSeqRef = useRef(0);
-
-    useEffect(() => {
-        if (!BotID) return;
-        const getUser = async () => {
-            const _user = await getUserByBotID(BotID);
-            setUser(_user);
-        }
-        getUser();
-    }, [BotID])
-
-    useEffect(() => {
-        if (!User) return;
-        LoadData();
-    }, [User])
-
-    const UpdateTargetDate = (from: string, to: string) => {
-        setTargetDates({ from, to });
-    }
 
     const LoadData = useCallback(async (from = targetDates.from, to = targetDates.to) => {
         if (!User) return;
@@ -156,8 +139,15 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
                 sideBreakdown: breakdown,
             };
 
-            const analytics = ConstructProfileAnalytics(trades, spanInDays(from, to));
-            console.log(analytics);
+            const latest = trades[0]?.Timestamp;
+            const earliest = trades[trades.length - 1]?.Timestamp;
+            const diffDays =
+                !from.trim() && !to.trim()
+                    ? earliest && latest
+                        ? Math.max(1, spanInDays(new Date(earliest).toISOString().slice(0, 10), new Date(latest).toISOString().slice(0, 10)))
+                        : 1
+                    : spanInDays(from, to);
+            const analytics = ConstructProfileAnalytics(trades, diffDays);
             setChartData(analytics);
             setError(null);
             setSummary(_summary);
@@ -172,6 +162,32 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
         }
     }, [User, targetDates.from, targetDates.to]);
 
+    useEffect(() => {
+        if (!BotID) return;
+        let cancelled = false;
+
+        (async () => {
+            const _user = await getUserByBotID(BotID);
+            if (!cancelled) setUser(_user);
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [BotID]);
+
+    useEffect(() => {
+        if (!User?.BotID) return;
+        if (initialLoadBotRef.current === User.BotID) return;
+        initialLoadBotRef.current = User.BotID;
+        LoadData(targetDates.from, targetDates.to);
+    }, [User, LoadData, targetDates.from, targetDates.to]);
+
+    const handleApplyDates = useCallback((from: string, to: string) => {
+        setTargetDates({ from, to });
+        LoadData(from, to);
+    }, [LoadData]);
+
     if (!User || isLoading) {
         return <FullScreenLoading message="FETCHING DATA..." />;
     }
@@ -184,10 +200,9 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
             BarChartData: chartData?.breakdownData.chartData || [],
             PieChartData: chartData?.pieChartData || []
         }}
+        onApplyDates={handleApplyDates}
         targetDates={targetDates}
         error={error}
-        updateTargetDates={UpdateTargetDate}
-        loadData={LoadData}
     />
 }
 
