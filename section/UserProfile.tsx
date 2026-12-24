@@ -11,8 +11,7 @@ import React, { useEffect, useState } from 'react'
 import Footer from './Footer';
 import { server } from '@/app/actions/server.actions';
 import clsx from 'clsx';
-
-type DatePreset = 'weekly' | '30d' | 'all' | 'custom';
+import { DatePreset } from '@/app/profile/ProfilePage';
 
 export function getIsoDateOffset(daysAgo: number): string {
     const d = new Date();
@@ -20,7 +19,7 @@ export function getIsoDateOffset(daysAgo: number): string {
     return d.toISOString().split('T')[0];
 }
 
-const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, error }: {
+const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, error, activePreset, setActivePreset }: {
     userObj: IUserInfoRuntime,
     summary: AnalyticsSummary | undefined,
     chartData: {
@@ -30,11 +29,12 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
     },
     targetDates: { from: string, to: string },
     error: string | null,
-    onApplyDates: (from: string, to: string) => void
+    onApplyDates: (from: string, to: string) => void,
+    activePreset: DatePreset;
+    setActivePreset: React.Dispatch<React.SetStateAction<DatePreset>>;
 }) => {
     const [loading, setLoading] = useState(false);
     const [heartbeat, setHeartbeat] = useState<BotHeartbeat | undefined>(undefined);
-    const [activePreset, setActivePreset] = useState<DatePreset>('weekly');
     const [temporaryDates, setTemporaryDates] = useState({
         from: getIsoDateOffset(6),
         to: getIsoDateOffset(0),

@@ -8,6 +8,8 @@ import { getUserTrades } from '../actions/trades.actions';
 import { getTransactionsByTimeRange } from '../actions/transactions.actions';
 import { ConstructProfileAnalytics, spanInDays } from '@/utils';
 
+export type DatePreset = 'weekly' | '30d' | 'all' | 'custom';
+
 const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
     const [User, setUser] = useState<IUserInfoRuntime | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -18,6 +20,7 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
         from: getIsoDateOffset(6),
         to: getIsoDateOffset(0)
     });
+    const [activePreset, setActivePreset] = useState<DatePreset>("weekly");
     const initialLoadBotRef = useRef<string | null>(null);
     const requestSeqRef = useRef(0);
 
@@ -203,6 +206,8 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
         onApplyDates={handleApplyDates}
         targetDates={targetDates}
         error={error}
+        activePreset={activePreset}
+        setActivePreset={setActivePreset}
     />
 }
 
