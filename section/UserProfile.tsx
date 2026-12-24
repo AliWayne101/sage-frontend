@@ -348,7 +348,7 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                     <div className="bg-[#121214] border border-[#27272a] rounded-lg p-3.5 space-y-1">
                         <span className="text-[10px] uppercase text-zinc-400 block">Trading Net PnL</span>
                         <div className={`text-lg font-bold ${(summary?.totalNetProfit ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {(summary?.totalNetProfit ?? 0) >= 0 ? '+' : ''}{formatCurrency(summary?.totalNetProfit ?? 0, 2)} USDT
+                            {(summary?.totalNetProfit ?? 0) >= 0 ? '+' : ''}{formatCurrency((summary?.totalNetProfit) ?? 0, 2)} USDT
                         </div>
                         <span className="text-[10px] text-zinc-500">Gross: {formatCurrency(summary?.totalGrossProfit ?? 0, 2)} USDT</span>
                     </div>

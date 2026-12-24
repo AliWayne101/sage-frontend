@@ -378,7 +378,7 @@ export const ConstructProfileAnalytics = (
         bucket.reinvest += trade.isolatedWallet;
         bucket.grossPnl += grossPnl;
         bucket.fee += feeVal;
-        bucket.netPnl += grossPnl - feeVal;
+        bucket.netPnl += (grossPnl - feeVal);
     }
 
     let runningNetPnl = 0;

@@ -74,7 +74,7 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
                     totalLoss += trade.realizedProfit;
                     losingTrades++;
                 } else if (isWin) {
-                    totalProfit += trade.realizedProfit;
+                    totalProfit += (trade.realizedProfit - trade.commission);
                     winningTrades++;
                     netOverallBotProfit += trade.realizedProfit - trade.serviceFee;
                     totalSageFee += trade.serviceFee;
