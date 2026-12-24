@@ -169,14 +169,6 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                                         {userObj.Sandbox ? 'SANDBOX' : userObj.Demo ? 'DEMO' : 'LIVE'}
                                     </span>
                                     <span
-                                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${userObj.Demo
-                                            ? 'bg-amber-950/60 text-amber-300 border-amber-800/60'
-                                            : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60'
-                                            }`}
-                                    >
-                                        {userObj.Demo ? 'DEMO' : 'LIVE'}
-                                    </span>
-                                    <span
                                         className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border flex items-center gap-1 ${userObj.IsHalted === false
                                             ? 'bg-emerald-950/50 text-emerald-400 border-emerald-800/70'
                                             : 'bg-amber-950/50 text-amber-400 border-amber-800/70'
