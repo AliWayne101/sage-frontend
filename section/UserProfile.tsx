@@ -161,6 +161,14 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                                         {userObj.AccountType || 'Operator'}
                                     </span>
                                     <span
+                                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${(userObj.Sandbox || userObj.Demo)
+                                            ? 'bg-amber-950/60 text-amber-300 border-amber-800/60'
+                                            : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60'
+                                            }`}
+                                    >
+                                        {userObj.Sandbox ? 'SANDBOX' : userObj.Demo ? 'DEMO' : 'LIVE'}
+                                    </span>
+                                    <span
                                         className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${userObj.Demo
                                             ? 'bg-amber-950/60 text-amber-300 border-amber-800/60'
                                             : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60'
