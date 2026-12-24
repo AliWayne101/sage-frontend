@@ -143,7 +143,7 @@ const TradingViewChart = ({ candles, interval, isLoading, position, symbol, trad
                         position: isLong ? 'aboveBar' : 'belowBar',
                         color: isWin ? '#059669' : '#e11d48',
                         shape: isLong ? 'arrowDown' : 'arrowUp',
-                        text: `${isWin ? 'TP' : 'SL'} #${trade.closeBarIndex} (${isWin ? '+' : '-'}${formatCurrency(Math.round(trade.realizedPnl ?? 0), 2)}) USDT`,
+                        text: `${isWin ? 'TP' : 'SL'} #${trade.closeBarIndex} (${isWin ? '+' : '-'}${formatCurrency(trade.realizedPnl ?? 0, 2)}) USDT`,
                         size: 1.1,
                         id: `trade_exit_${trade.uid || trade.orderId}`,
                     });
@@ -534,7 +534,7 @@ const TradingViewChart = ({ candles, interval, isLoading, position, symbol, trad
                     </button>
 
                     {/* Price Lines Toggle */}
-                    <button
+                    {/* <button
                         type="button"
                         onClick={() => setShowPriceLines(!showPriceLines)}
                         title="Toggle TP / Liquidation Price Lines"
@@ -546,7 +546,7 @@ const TradingViewChart = ({ candles, interval, isLoading, position, symbol, trad
                         <Layers className="w-3 h-3" />
                         <span className="hidden sm:inline">Levels</span>
                         <span className="text-[9px] uppercase opacity-75">{showPriceLines ? 'ON' : 'OFF'}</span>
-                    </button>
+                    </button> */}
 
                     {/* Volume Toggle */}
                     <button
