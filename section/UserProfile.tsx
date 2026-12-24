@@ -370,13 +370,12 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                         <span className="text-[10px] uppercase text-zinc-400 block">Win Rate / PF</span>
                         <div className="text-lg font-bold text-zinc-100">
                             {(summary?.winRate ?? 0).toFixed(1)}%{' '}
-                            <span className="text-xs text-emerald-400">
-                                {/* PF {(summary?.profitFactor ?? 0).toFixed(2)} */}
+                            <span className="inline-flex items-center gap-1 align-baseline text-xs text-emerald-400">
                                 PF
                                 {summary?.profitFactor === null ? (
-                                    <InfinityIcon className="w-2 h-2 text-purple-400" />
+                                    <InfinityIcon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                                 ) : (
-                                    summary?.profitFactor.toFixed(2)
+                                    (summary?.profitFactor ?? 0).toFixed(2)
                                 )}
                             </span>
                         </div>
