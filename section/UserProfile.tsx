@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react'
 import Footer from './Footer';
 import { server } from '@/app/actions/server.actions';
+import clsx from 'clsx';
 
 type DatePreset = 'weekly' | '30d' | 'all' | 'custom';
 
@@ -304,10 +305,12 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                                 key={preset.id}
                                 type="button"
                                 onClick={() => handleSelectPreset(preset.id)}
-                                className={`px-2.5 py-1.5 rounded border transition-colors cursor-pointer ${activePreset === preset.id
-                                    ? 'bg-purple-600 border-purple-500 text-white font-semibold'
-                                    : 'bg-[#09090b] border-[#27272a] text-zinc-400 hover:text-zinc-200'
-                                    }`}
+                                className={clsx(
+                                    'px-2.5 py-1.5 rounded border transition-colors cursor-pointer',
+                                    activePreset === preset.id
+                                        ? 'bg-purple-600 border-purple-500 text-white font-semibold'
+                                        : 'bg-[#09090b] border-[#27272a] text-zinc-400 hover:text-zinc-200'
+                                )}
                             >
                                 {preset.label}
                             </button>
