@@ -366,7 +366,7 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                         <div className={`text-lg font-bold ${(summary?.profitPerDay ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                             {(summary?.profitPerDay ?? 0) >= 0 ? '+' : ''}{formatCurrency(summary?.profitPerDay ?? 0, 2)} USDT
                         </div>
-                        <span className="text-[10px] text-zinc-500">Computed avg profit per day from the net profit</span>
+                        <span className="text-[10px] text-zinc-500">Computed avg profit</span>
                     </div>
 
                     <div className="bg-[#121214] border border-[#27272a] rounded-lg p-3.5 space-y-1">
