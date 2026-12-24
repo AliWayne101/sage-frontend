@@ -344,7 +344,7 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                 </section>
 
                 {/* KPI Row */}
-                <section className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-4 font-mono">
+                <section className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-4 font-mono">
                     <div className="bg-[#121214] border border-[#27272a] rounded-lg p-3.5 space-y-1">
                         <span className="text-[10px] uppercase text-zinc-400 block">Trading Net PnL</span>
                         <div className={`text-lg font-bold ${(summary?.totalNetProfit ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
@@ -362,6 +362,14 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                     </div>
 
                     <div className="bg-[#121214] border border-[#27272a] rounded-lg p-3.5 space-y-1">
+                        <span className="text-[10px] uppercase text-zinc-400 block">Profit Avg per Day</span>
+                        <div className={`text-lg font-bold ${(summary?.profitPerDay ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            {(summary?.profitPerDay ?? 0) >= 0 ? '+' : ''}{formatCurrency(summary?.profitPerDay ?? 0, 2)} USDT
+                        </div>
+                        <span className="text-[10px] text-zinc-500">Computed avg profit per day from the net profit</span>
+                    </div>
+
+                    <div className="bg-[#121214] border border-[#27272a] rounded-lg p-3.5 space-y-1">
                         <span className="text-[10px] uppercase text-zinc-400 block">Reinvested Margin</span>
                         <div className="text-lg font-bold text-sky-400">{formatCurrency(summary?.totalInvestedMargin ?? 0, 2)} USDT</div>
                         {/* <span className="text-[10px] text-zinc-500">
@@ -374,7 +382,7 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                         <div className="text-lg font-bold text-zinc-100">
                             {(summary?.winRate ?? 0).toFixed(1)}%{' '}
                             <span className="inline-flex items-center gap-1 align-baseline text-xs text-emerald-400">
-                                PF
+                                PF{' '}
                                 {summary?.profitFactor === null ? (
                                     <InfinityIcon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                                 ) : (

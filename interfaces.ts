@@ -329,6 +329,7 @@ export interface AnalyticsSummary {
     avgHoldMinutes: number;
     avgMaxAdversePercent: number;
     worstMaxAdversePercent: number;
+    profitPerDay: number;
     sideBreakdown: {
         long: sideBreakdownAnalticsSummary,
         short: sideBreakdownAnalticsSummary

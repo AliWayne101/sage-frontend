@@ -116,6 +116,15 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
             breakdown.long.winRate = breakdown.long.tradesCount > 0 ? (longWins / breakdown.long.tradesCount) * 100 : 0;
             breakdown.short.winRate = breakdown.short.tradesCount > 0 ? (shortWins / breakdown.short.tradesCount) * 100 : 0;
 
+            const latest = trades[0]?.Timestamp;
+            const earliest = trades[trades.length - 1]?.Timestamp;
+            const diffDays =
+                !from.trim() && !to.trim()
+                    ? earliest && latest
+                        ? Math.max(1, spanInDays(new Date(earliest).toISOString().slice(0, 10), new Date(latest).toISOString().slice(0, 10)))
+                        : 1
+                    : spanInDays(from, to);
+
             const _summary: AnalyticsSummary = {
                 avgHoldMinutes: totalTrades > 0 ? totalTradeTime / totalTrades : 0,
                 avgLoss: losingTrades > 0 ? totalLoss / losingTrades : 0,
@@ -140,16 +149,8 @@ const ProfilePage = ({ BotID }: { BotID: string | undefined }) => {
                 worstMaxAdversePercent: worstMaxAdverseMovePercent,
                 transactions: transactions || [],
                 sideBreakdown: breakdown,
+                profitPerDay: parseFloat((totalNetProfit / diffDays).toFixed(2))
             };
-
-            const latest = trades[0]?.Timestamp;
-            const earliest = trades[trades.length - 1]?.Timestamp;
-            const diffDays =
-                !from.trim() && !to.trim()
-                    ? earliest && latest
-                        ? Math.max(1, spanInDays(new Date(earliest).toISOString().slice(0, 10), new Date(latest).toISOString().slice(0, 10)))
-                        : 1
-                    : spanInDays(from, to);
             const analytics = ConstructProfileAnalytics(trades, diffDays);
             setChartData(analytics);
             setError(null);
