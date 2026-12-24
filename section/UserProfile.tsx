@@ -5,7 +5,7 @@ import CustomLineChart, { CustomLineChartInsideData } from '@/components/CustomL
 import CustomPieChart, { PieChartSlice } from '@/components/CustomPieChart';
 import { AnalyticsSummary, BotHeartbeat, Direction, IUserInfoRuntime } from '@/interfaces';
 import { formatCurrency, formatDurationMinutes } from '@/utils';
-import { AlertTriangle, ArrowLeft, ExternalLink, Key, Receipt, RefreshCw, ShieldCheck, Sliders, Lock, CheckCircle2, XCircle, Calendar, Filter, Clock, Radio, TrendingUp, Percent, Layers } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ExternalLink, Key, Receipt, RefreshCw, ShieldCheck, Sliders, Lock, CheckCircle2, XCircle, Calendar, Filter, Clock, Radio, TrendingUp, Percent, Layers, InfinityIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react'
 import Footer from './Footer';
@@ -370,7 +370,15 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                         <span className="text-[10px] uppercase text-zinc-400 block">Win Rate / PF</span>
                         <div className="text-lg font-bold text-zinc-100">
                             {(summary?.winRate ?? 0).toFixed(1)}%{' '}
-                            <span className="text-xs text-emerald-400">PF {(summary?.profitFactor ?? 0).toFixed(2)}</span>
+                            <span className="text-xs text-emerald-400">
+                                {/* PF {(summary?.profitFactor ?? 0).toFixed(2)} */}
+                                PF
+                                {summary?.profitFactor === null ? (
+                                    <InfinityIcon className="w-2 h-2 text-purple-400" />
+                                ) : (
+                                    summary?.profitFactor.toFixed(2)
+                                )}
+                            </span>
                         </div>
                         <span className="text-[10px] text-zinc-500">
                             {summary?.winningTrades ?? 0}W / {summary?.losingTrades ?? 0}L
