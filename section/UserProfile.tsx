@@ -86,6 +86,10 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
         fetchHeartbeat();
     }, [userObj])
 
+    useEffect(() => {
+        setTemporaryDates({ from: targetDates.from, to: targetDates.to });
+    }, [targetDates.from, targetDates.to]);
+
     const isSelf = user?.uid === userObj.BotID;
 
     return (
