@@ -32,7 +32,7 @@ const PerformanceLayout = async ({ children, params }: PerformanceLayoutProps) =
     }
 
     if (user.accountType !== SUPER_USER_ROLE)
-        redirect('/');
+        redirect('/dashboard');
 
     if (user.requiresTwoFactor && !user.twoFactorVerified) {
         redirect("/verify-2fa");
@@ -41,10 +41,6 @@ const PerformanceLayout = async ({ children, params }: PerformanceLayoutProps) =
     const botUser = await getUserByBotID(botid);
     if (!botUser) {
         redirect('/404');
-    }
-
-    if (user.accountType !== SUPER_USER_ROLE) {
-        redirect('/dashboard');
     }
 
     return (

@@ -211,3 +211,37 @@ export async function getBotStats(botId: string): Promise<TradesStatsResults> {
         avgProfitPerc: Number(avgProfitPerc.toFixed(2))
     };
 }
+
+export async function GetTrades(_from: string, _to: string, tradeExchange: Exchange): Promise<ITrades[]> {
+    await connectDB();
+    const session = await getSession();
+    if (!session) return [];
+    if (session.user.accountType !== SUPER_USER_ROLE) return [];
+
+    let query: any = {
+        isFilled: true,
+        Exchange: tradeExchange,
+    };
+
+    const _timestamp: Record<string, number> = {};
+    if (_from.trim()) {
+        const startTimestamp = new Date(`${_from.trim().slice(0, 10)}T00:00:00.000+05:00`).getTime();
+        if (!isNaN(startTimestamp)) {
+            _timestamp.$gte = startTimestamp;
+        }
+    }
+
+    if (_to.trim()) {
+        const endTimestamp = new Date(`${_to.trim().slice(0, 10)}T23:59:59.999+05:00`).getTime();
+        if (!isNaN(endTimestamp)) {
+            _timestamp.$lte = endTimestamp;
+        }
+    }
+
+    if (Object.keys(_timestamp).length > 0) {
+        query.Timestamp = _timestamp;
+    }
+
+    const trades = await TradesModel.find(query).sort({ Timestamp: -1 }).lean();
+    return JSON.parse(JSON.stringify(trades))
+}

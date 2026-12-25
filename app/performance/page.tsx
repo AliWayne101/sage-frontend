@@ -1,12 +1,19 @@
 "use client"
-import React, { Activity, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Bot, Calendar, Check, ChevronDown, ChevronUp, Clock, DollarSign, Filter, Layers, PieChartIcon, Radio, RefreshCw, ShieldCheck, TrendingDown, TrendingUp, Users } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react'
+import { Activity, AlertTriangle, ArrowLeft, Bot, Calendar, Check, ChevronDown, ChevronUp, Clock, DollarSign, ExternalLink, Filter, FlaskConical, InfinityIcon, Layers, PieChartIcon, Radio, RefreshCw, ShieldCheck, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getIsoDateOffset } from '@/section/UserProfile';
-import { formatCurrency } from '@/utils';
+import { ComputeAnalytics, formatCurrency, formatDurationMinutes, formatTradeDuration } from '@/utils';
 import CustomLineChart from '@/components/CustomLineChart';
 import CustomBarChart from '@/components/CustomBarChart';
 import CustomPieChart from '@/components/CustomPieChart';
+import { AnalyticsSummary, BotHeartbeat, Direction, Exchange, IUserInfoRuntime } from '@/interfaces';
+import Footer from '@/section/Footer';
+import { getAllUsers } from '../actions/user.actions';
+import { server } from '../actions/server.actions';
+import { LOAD_INTERVAL } from '@/constants';
+import { GetTrades } from '../actions/trades.actions';
+import { getAllTransactionsByTimeRange } from '../actions/transactions.actions';
 
 type DatePreset = 'today' | 'yesterday' | 'weekly' | '30d' | 'all' | 'custom';
 
@@ -15,15 +22,135 @@ const PerformancePage = () => {
     const [botPickerOpen, setBotPickerOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [selectedBotIDs, setSelectedBotIDs] = useState<string[]>([]);
+    const [activePreset, setActivePreset] = useState<DatePreset>('weekly');
+    const [allUsers, setAllUsers] = useState<IUserInfoRuntime[]>([]);
+    const [heartBeats, setHeartBeats] = useState<BotHeartbeat[]>([]);
+    const [summary, setSummary] = useState<AnalyticsSummary | undefined>(undefined);
+    const [pieDimension, setPieDimension] = useState<'bot' | 'symbol' | 'reason'>('bot');
+    const [pieMetric, setPieMetric] = useState<'profit' | 'fee' | 'invested'>('fee');
+    const [isSandbox, setIsSandbox] = useState(false);
     const [targetDates, setTargetDates] = useState({
         from: getIsoDateOffset(0),
         to: getIsoDateOffset(0)
     });
+
     const router = useRouter();
+
+    const handleSelectPreset = (preset: DatePreset) => {
+        setActivePreset(preset);
+        let nextFrom = '';
+        let nextTo = '';
+        if (preset === 'today') {
+            nextFrom = getIsoDateOffset(0);
+            nextTo = nextFrom;
+        } else if (preset === 'yesterday') {
+            nextFrom = getIsoDateOffset(1);
+            nextTo = nextFrom;
+        } else if (preset === 'weekly') {
+            nextFrom = getIsoDateOffset(6);
+            nextTo = getIsoDateOffset(0);
+        } else if (preset === '30d') {
+            nextFrom = getIsoDateOffset(29);
+            nextTo = getIsoDateOffset(0);
+        } else if (preset === 'all') {
+            nextFrom = '';
+            nextTo = '';
+        }
+        setTargetDates({
+            from: nextFrom,
+            to: nextTo
+        });
+        fetchAnalytics(nextFrom, nextTo);
+    };
+
+    const handleSelectAllBots = () => {
+        setSelectedBotIDs([]);
+    };
+
+    const toggleBotSelection = (botID: string) => {
+        const exists = selectedBotIDs.includes(botID);
+        let next = exists ? selectedBotIDs.filter((x) => x !== botID) : [...selectedBotIDs, botID];
+        setSelectedBotIDs(next);
+    };
+
+    const hbData = useMemo(() => {
+        let invested = 0;
+        let ActiveTrades = 0;
+        let activeUnrealizedPnl = 0;
+        let activeNotional = 0;
+        for (const hb of heartBeats) {
+            invested += hb.ActiveTrades.reduce(
+                (tradeSum, trade) => tradeSum + trade.isoWallet,
+                0
+            );
+            ActiveTrades += hb.ActiveTrades.length;
+            activeUnrealizedPnl += hb.ActiveTrades.reduce((pnlSum, trade) => pnlSum + trade.unrealizedPnl, 0);
+            activeNotional += hb.ActiveTrades.reduce((notionalSum, trade) => notionalSum + trade.notional, 0);
+        }
+        return {
+            invested: invested,
+            activeTrades: ActiveTrades,
+            activeUnrealizedPnl: activeUnrealizedPnl,
+            activeNotional: activeNotional
+        };
+    }, [heartBeats])
+
+    const fetchData = async () => {
+        setLoading(true);
+        try {
+            const users = await getAllUsers();
+            setAllUsers(users);
+            const _hData = await server<BotHeartbeat[]>({ request: "allHeartbeats" });
+            setHeartBeats(_hData);
+        } catch (err) {
+            setError("There seems to be an error");
+            console.log(err);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    const fetchAnalytics = async (from: string | null = null, to: string | null = null) => {
+        const _from = from === null ? targetDates.from : from;
+        const _to = to === null ? targetDates.to : to;
+
+        try {
+            setError(null);
+            const [trades, transactions] = await Promise.all([
+                GetTrades(_from, _to, isSandbox ? Exchange.SANDBOX : Exchange.LIVE),
+                getAllTransactionsByTimeRange(_from, _to)
+            ]);
+            const _summary = ComputeAnalytics(trades, transactions);
+            setSummary(_summary);
+
+            //Under development
+            //Generate chart data
+        } catch (err) {
+            console.log(err);
+            setError("Unable to load the analytical data");
+        }
+    }
+
+    const handleApplyCustomRange = (e: React.FormEvent) => {
+        e.preventDefault();
+        setActivePreset('custom');
+        fetchAnalytics();
+    };
+
+    const handleSandbox = () => {
+        setIsSandbox((prev) => !prev);
+        fetchAnalytics();
+    }
+
+    useEffect(() => {
+        fetchData();
+        const interval = setInterval(fetchData, LOAD_INTERVAL);
+        return () => clearInterval(interval);
+    }, [fetchData])
 
     const selectedBotsLabel =
         selectedBotIDs.length === 0
-            ? `All Fleet Bots (${data?.availableBots.length || 6})`
+            ? `All Fleet Bots (${allUsers.length || 6})`
             : selectedBotIDs.length === 1
                 ? selectedBotIDs[0]
                 : `${selectedBotIDs.length} Bots Selected`;
@@ -66,16 +193,26 @@ const PerformancePage = () => {
                         <Bot className="w-3.5 h-3.5 text-purple-400" />
                         <span>Fleet Manager</span>
                     </button>
-                    {/* <button
-                        onClick={handleExportCsv}
-                        disabled={!data || data.trades.length === 0}
-                        className="px-2.5 py-1.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-[#27272a] text-zinc-300 text-xs font-mono flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
-                    >
-                        <Download className="w-3.5 h-3.5 text-blue-400" />
-                        <span className="hidden sm:inline">Export CSV</span>
-                    </button> */}
                     <button
-                        onClick={fetchAnalytics}
+                        type="button"
+                        aria-pressed={isSandbox}
+                        onClick={handleSandbox}
+                        className={`px-2.5 py-1.5 rounded border text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${isSandbox
+                            ? 'bg-amber-950/70 border-amber-600/80 text-amber-300 shadow-sm shadow-amber-950/40'
+                            : 'bg-zinc-900 hover:bg-zinc-800 border-[#27272a] text-zinc-400 hover:text-zinc-200'
+                            }`}
+                        title={isSandbox ? 'Sandbox mode active' : 'Toggle Sandbox mode'}
+                    >
+                        <FlaskConical
+                            className={`w-3.5 h-3.5 ${isSandbox ? 'text-amber-400' : 'text-zinc-500'}`}
+                        />
+                        <span className="hidden sm:inline">Sandbox</span>
+                        <span
+                            className={`w-1.5 h-1.5 rounded-full ${isSandbox ? 'bg-amber-400' : 'bg-zinc-600'}`}
+                        />
+                    </button>
+                    <button
+                        onClick={fetchData}
                         disabled={loading}
                         className="px-2.5 py-1.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-[#27272a] text-zinc-300 text-xs font-mono flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
@@ -195,34 +332,35 @@ const PerformancePage = () => {
                                         </button>
                                         <div className="h-px bg-zinc-800 my-1" />
                                         <div className="max-h-56 overflow-y-auto space-y-0.5">
-                                            {(data?.availableBots || []).map((bot) => {
-                                                const checked =
-                                                    selectedBotIDs.length === 0 || selectedBotIDs.includes(bot.botID);
+                                            {allUsers.map((bot) => {
+                                                const checked = selectedBotIDs.includes(bot.BotID);
+                                                const isDemo = (bot.Sandbox || bot.Demo) ? true : false;
+                                                const userBeat = heartBeats.find((e) => e.BotID === bot.BotID);
                                                 return (
                                                     <button
-                                                        key={bot.botID}
+                                                        key={bot.BotID}
                                                         type="button"
-                                                        onClick={() => toggleBotSelection(bot.botID)}
-                                                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-left text-[11px] transition-colors cursor-pointer ${selectedBotIDs.includes(bot.botID)
+                                                        onClick={() => toggleBotSelection(bot.BotID)}
+                                                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-left text-[11px] transition-colors cursor-pointer ${selectedBotIDs.includes(bot.BotID)
                                                             ? 'bg-purple-950/50 text-zinc-100 border border-purple-800/60'
                                                             : 'hover:bg-zinc-800/60 text-zinc-300 border border-transparent'
                                                             }`}
                                                     >
                                                         <div className="min-w-0">
                                                             <div className="flex items-center gap-1.5">
-                                                                <span className="font-bold text-zinc-100">{bot.botID}</span>
-                                                                <span className="text-zinc-400 truncate">{bot.name}</span>
+                                                                <span className="font-bold text-zinc-100">{bot.BotID}</span>
+                                                                <span className="text-zinc-400 truncate">{bot.Name}</span>
                                                             </div>
                                                             <div className="text-[10px] text-zinc-500 flex items-center gap-1.5">
-                                                                <span>{bot.symbol}</span>
-                                                                <span>•</span>
-                                                                <span className={bot.demo ? 'text-amber-400' : 'text-emerald-400'}>
-                                                                    {bot.demo ? 'DEMO' : 'LIVE'}
+                                                                <span>{bot.Symbol}</span>
+                                                                <span>-</span>
+                                                                <span className={isDemo ? 'text-amber-400' : 'text-emerald-400'}>
+                                                                    {bot.Sandbox ? "SANDBOX" : bot.Demo ? "DEMO" : "LIVE"}
                                                                 </span>
-                                                                {bot.activeTradesCount > 0 && (
+                                                                {userBeat && userBeat.ActiveTrades.length > 0 && (
                                                                     <>
-                                                                        <span>•</span>
-                                                                        <span className="text-blue-400">{bot.activeTradesCount} open</span>
+                                                                        <span>-</span>
+                                                                        <span className="text-blue-400">{userBeat.ActiveTrades.length} open</span>
                                                                     </>
                                                                 )}
                                                             </div>
@@ -263,21 +401,22 @@ const PerformancePage = () => {
                             >
                                 ALL
                             </button>
-                            {(data?.availableBots || []).map((bot) => {
-                                const isExplicit = selectedBotIDs.includes(bot.botID);
+                            {allUsers.map((bot) => {
+                                const isExplicit = selectedBotIDs.includes(bot.BotID);
+                                const userBeat = heartBeats.find((e) => e.BotID === bot.BotID);
                                 return (
                                     <button
-                                        key={bot.botID}
+                                        key={bot.BotID}
                                         type="button"
-                                        onClick={() => toggleBotSelection(bot.botID)}
+                                        onClick={() => toggleBotSelection(bot.BotID)}
                                         className={`px-2 py-1 rounded text-[11px] border transition-colors flex items-center gap-1 cursor-pointer ${isExplicit
                                             ? 'bg-blue-950/70 border-blue-600 text-blue-200 font-semibold'
                                             : 'bg-[#09090b] border-[#27272a] text-zinc-400 hover:text-zinc-200'
                                             }`}
-                                        title={`${bot.name} (${bot.role}) — Click to toggle`}
+                                        title={`${bot.Name} - Click to toggle`}
                                     >
-                                        <span>{bot.botID}</span>
-                                        {bot.activeTradesCount > 0 && (
+                                        <span>{bot.BotID}</span>
+                                        {userBeat && userBeat.ActiveTrades.length > 0 && (
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                                         )}
                                     </button>
@@ -299,12 +438,12 @@ const PerformancePage = () => {
                         <div className="text-lg sm:text-xl font-bold text-sky-400 tabular-nums">
                             {formatCurrency(summary?.totalInvestedMargin ?? 0, 2)}<small> USDT</small>
                         </div>
-                        {/* <div className="text-[10px] text-zinc-500 flex items-center justify-between gap-1">
-                            <span>Vol: ${formatCurrency((summary?.totalNotionalVolume ?? 0) / 1000, 1)}k</span>
-                            <span className="text-sky-300/90 font-semibold">
+                        <div className="text-[10px] text-zinc-500 flex items-center justify-between gap-1">
+                            <span>Vol: {formatCurrency((summary?.totalNotionalVolume ?? 0) / 1000, 1)}k</span>
+                            {/* <span className="text-sky-300/90 font-semibold">
                                 {(summary?.reinvestmentMultiple ?? 0).toFixed(2)}x cap
-                            </span>
-                        </div> */}
+                            </span> */}
+                        </div>
                     </div>
 
                     {/* 2. Cumulative Net Profit */}
@@ -318,32 +457,31 @@ const PerformancePage = () => {
                             )}
                         </div>
                         <div
-                            className={`text-lg sm:text-xl font-bold tabular-nums ${(summary?.totalNetProfit ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                                }`}
+                            className={`text-lg sm:text-xl font-bold tabular-nums ${(summary?.totalNetProfit ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
                         >
-                            {(summary?.totalNetProfit ?? 0) >= 0 ? '+' : ''}${formatCurrency(summary?.totalNetProfit ?? 0, 2)}
+                            {(summary?.totalNetProfit ?? 0) >= 0 ? '+' : ''}{formatCurrency(summary?.totalNetProfit ?? 0, 2)}<small> USDT</small>
                         </div>
                         <div className="text-[10px] text-zinc-500 flex items-center justify-between gap-1">
-                            <span>Gross: ${formatCurrency(summary?.totalGrossProfit ?? 0, 0)}</span>
-                            <span>Comm: -${formatCurrency(summary?.totalCommission ?? 0, 2)}</span>
+                            <span>Gross: {formatCurrency(summary?.totalGrossProfit ?? 0, 0)}<small> USDT</small></span>
+                            <span>Comm: -{formatCurrency(summary?.totalCommission ?? 0, 2)}<small> USDT</small></span>
                         </div>
                     </div>
 
                     {/* 3. Sage Fee Gathered (40% default) */}
                     <div className="bg-[#121214] border border-purple-800/60 rounded-lg p-3.5 space-y-1.5 shadow-sm shadow-purple-950/30">
                         <div className="flex items-center justify-between text-[10.5px] uppercase text-purple-300">
-                            <span>Sage Fee ({feeRatePercent}%)</span>
+                            <span>Sage Fee</span>
                             <DollarSign className="w-3.5 h-3.5 text-purple-400" />
                         </div>
                         <div className="text-lg sm:text-xl font-bold text-purple-300 tabular-nums">
-                            ${formatCurrency(summary?.totalSageFee ?? 0, 2)}
+                            {formatCurrency(summary?.totalSageFee ?? 0, 2)}<small> USDT</small>
                         </div>
-                        {/* <div className="text-[10px] text-zinc-500 flex items-center justify-between gap-1">
-                            <span>Users Keep: ${formatCurrency(summary?.operatorNetAfterFee ?? 0, 0)}</span>
-                            <span className="text-purple-400/90" title="Sum of serviceFee stored on trades">
+                        <div className="text-[10px] text-zinc-500 flex items-center justify-between gap-1">
+                            <span>Users Keep: {formatCurrency(summary?.operatorNetAfterFee ?? 0, 0)}<small> USDT</small></span>
+                            {/* <span className="text-purple-400/90" title="Sum of serviceFee stored on trades">
                                 DB: ${formatCurrency(summary?.totalRecordedServiceFee ?? 0, 0)}
-                            </span>
-                        </div> */}
+                            </span> */}
+                        </div>
                     </div>
 
                     {/* 4. Active Trade Invested (Heartbeat) */}
@@ -353,11 +491,11 @@ const PerformancePage = () => {
                             <Radio className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
                         </div>
                         <div className="text-lg sm:text-xl font-bold text-amber-300 tabular-nums">
-                            {formatCurrency(summary?.activeInvestedMargin ?? 0, 2)}<small> USDT</small>
+                            {formatCurrency(hbData.invested, 2)}<small> USDT</small>
                         </div>
                         <div className="text-[10px] text-zinc-500 flex items-center justify-between gap-1">
-                            <span>{summary?.activeTradesCount ?? 0} open trades</span>
-                            <span>{summary?.activeBotsInTrade ?? 0} bots live</span>
+                            <span>{hbData.activeTrades ?? 0} open trades</span>
+                            <span>{allUsers.filter((x) => x.Demo === false).length ?? 0} bots live</span>
                         </div>
                     </div>
 
@@ -368,13 +506,12 @@ const PerformancePage = () => {
                             <Activity className="w-3.5 h-3.5 text-emerald-400" />
                         </div>
                         <div
-                            className={`text-lg sm:text-xl font-bold tabular-nums ${(summary?.activeUnrealizedPnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                                }`}
+                            className={`text-lg sm:text-xl font-bold tabular-nums ${(hbData.activeUnrealizedPnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
                         >
-                            {(summary?.activeUnrealizedPnl ?? 0) >= 0 ? '+' : ''}${formatCurrency(summary?.activeUnrealizedPnl ?? 0, 2)}
+                            {(hbData.activeUnrealizedPnl ?? 0) >= 0 ? '+' : ''}{formatCurrency(hbData.activeUnrealizedPnl ?? 0, 2)}<small> USDT</small>
                         </div>
                         <div className="text-[10px] text-zinc-500 flex items-center justify-between gap-1">
-                            <span>Notional: ${formatCurrency((summary?.activeNotional ?? 0) / 1000, 1)}k</span>
+                            <span>Notional: {formatCurrency((hbData.activeNotional ?? 0) / 1000, 1)}k</span><small> USDT</small>
                             <span className="text-emerald-400/90">Live HB</span>
                         </div>
                     </div>
@@ -390,7 +527,12 @@ const PerformancePage = () => {
                                 {(summary?.winRate ?? 0).toFixed(1)}%
                             </span>
                             <span className="text-[11px] font-semibold text-emerald-400">
-                                PF {(summary?.profitFactor ?? 0).toFixed(2)}
+                                PF{' '}
+                                {summary?.profitFactor === null ? (
+                                    <InfinityIcon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                                ) : (
+                                    (summary?.profitFactor ?? 0).toFixed(2)
+                                )}
                             </span>
                         </div>
                         <div className="text-[10px] text-zinc-500 flex items-center justify-between gap-1">
@@ -410,20 +552,16 @@ const PerformancePage = () => {
                         data={cumulativeProfitCurve}
                         valueLabel="Cumulative Net Profit"
                         valueFormatter={(val) => `${val >= 0 ? '+' : ''}$${formatCurrency(val, 2)}`}
-                        color={(summary?.totalNetProfit ?? 0) >= 0 ? '#10b981' : '#f43f5e'}
-                        gradientId="superCumulativeNet"
                     />
 
                     <CustomLineChart
-                        title={`Cumulative Sage Fee Revenue (${feeRatePercent}%)`}
-                        description={`Running platform fee earnings modeled at ${feeRatePercent}% of cumulative net profit`}
+                        title={`Cumulative Sage Fee Revenue`}
+                        description={`Running platform fee earnings modeled of cumulative net profit`}
                         overviewTitle="Sage Fee:"
                         overviewData={`$${formatCurrency(summary?.totalSageFee ?? 0, 2)}`}
                         data={cumulativeFeeCurve}
                         valueLabel={`Sage Fee (${feeRatePercent}%)`}
                         valueFormatter={(val) => `$${formatCurrency(val, 2)}`}
-                        color="#a855f7"
-                        gradientId="superCumulativeFee"
                     />
                 </section>
 
@@ -439,7 +577,7 @@ const PerformancePage = () => {
                             xDataKey="day"
                             valueFormatter={(v) => `$${formatCurrency(v, 0)}`}
                             overviewTitle={(key) => {
-                                if (key === 'sageFee') return `Total Fee (${feeRatePercent}%):`;
+                                if (key === 'sageFee') return `Total Fee:`;
                                 if (key === 'investedMargin') return 'Total Reinvested:';
                                 if (key === 'notional') return 'Total Volume:';
                                 return 'Net Total:';
@@ -506,7 +644,7 @@ const PerformancePage = () => {
                         <div className="flex-1">
                             <CustomPieChart
                                 title={`Share by ${pieDimension === 'bot' ? 'Bot / User' : pieDimension === 'symbol' ? 'Trading Pair' : 'Exit Reason'}`}
-                                description={`Contribution to ${pieMetric === 'fee' ? `Sage Fee (${feeRatePercent}%)` : pieMetric === 'profit' ? 'Positive Net Profit' : 'Reinvested Margin'}`}
+                                description={`Contribution to ${pieMetric === 'fee' ? `Sage Fee` : pieMetric === 'profit' ? 'Positive Net Profit' : 'Reinvested Margin'}`}
                                 overviewTitle="Total:"
                                 overviewData={`$${formatCurrency(pieTotal, 2)}`}
                                 data={pieData}
@@ -525,7 +663,7 @@ const PerformancePage = () => {
                             Long vs Short Breakdown
                         </h3>
                         {(['long', 'short'] as const).map((dir) => {
-                            const stat = data?.sideBreakdown?.[dir];
+                            const stat = summary?.sideBreakdown?.[dir];
                             const isLong = dir === 'long';
                             const total = summary?.totalTrades || 1;
                             const widthPct = Math.round(((stat?.tradesCount ?? 0) / total) * 100);
@@ -564,11 +702,11 @@ const PerformancePage = () => {
                         <div className="grid grid-cols-2 gap-2 text-xs">
                             <div className="bg-[#09090b] border border-zinc-800/80 rounded p-2">
                                 <span className="text-[10px] text-zinc-500 block">Avg Win</span>
-                                <span className="text-emerald-400 font-bold">+${formatCurrency(summary?.avgWin ?? 0, 2)}</span>
+                                <span className="text-emerald-400 font-bold">{formatCurrency(summary?.avgWin ?? 0, 2)}<small> USDT</small></span>
                             </div>
                             <div className="bg-[#09090b] border border-zinc-800/80 rounded p-2">
                                 <span className="text-[10px] text-zinc-500 block">Avg Loss</span>
-                                <span className="text-rose-400 font-bold">-${formatCurrency(Math.abs(summary?.avgLoss ?? 0), 2)}</span>
+                                <span className="text-rose-400 font-bold">-{formatCurrency(Math.abs(summary?.avgLoss ?? 0), 2)}<small> USDT</small></span>
                             </div>
                             <div className="bg-[#09090b] border border-zinc-800/80 rounded p-2">
                                 <span className="text-[10px] text-zinc-500 block">Avg Max Adverse</span>
@@ -587,23 +725,23 @@ const PerformancePage = () => {
                             Pair Performance Snapshot
                         </h3>
                         <div className="space-y-1.5 max-h-[124px] overflow-y-auto pr-1">
-                            {(data?.symbolBreakdown || []).length === 0 ? (
+                            {(summary?.symbolBreakdown).length === 0 ? (
                                 <p className="text-xs text-zinc-500 py-4 text-center">No pair data in range</p>
                             ) : (
-                                (data?.symbolBreakdown || []).map((sym) => (
+                                (summary?.symbolBreakdown).map((sym) => (
                                     <div
                                         key={sym.label}
                                         className="flex items-center justify-between text-xs bg-[#09090b] border border-zinc-800/80 rounded px-2.5 py-1.5"
                                     >
                                         <div className="flex items-center gap-2">
                                             <span className="font-bold text-zinc-100">{sym.label}</span>
-                                            <span className="text-[10px] text-zinc-500">{sym.tradesCount}t</span>
+                                            <span className="text-[10px] text-zinc-500">{sym.tradesCount} Trades</span>
                                         </div>
-                                        <span className="text-[10.5px] text-zinc-400">{sym.winRate.toFixed(0)}% W</span>
+                                        <span className="text-[10.5px] text-zinc-400">{sym.winRate.toFixed(0)}% Winrate</span>
                                         <span
                                             className={`font-bold ${sym.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
                                         >
-                                            {sym.netProfit >= 0 ? '+' : ''}${formatCurrency(sym.netProfit, 2)}
+                                            {sym.netProfit >= 0 ? '+' : ''}{formatCurrency(sym.netProfit, 2)}<small> USDT</small>
                                         </span>
                                     </div>
                                 ))
@@ -619,10 +757,10 @@ const PerformancePage = () => {
                             <Radio className="w-4 h-4 text-emerald-400 animate-pulse shrink-0" />
                             <div>
                                 <h2 className="text-xs uppercase tracking-wider font-semibold text-zinc-200">
-                                    Live Heartbeat — Active Trades Exposure
+                                    Live Heartbeat - Active Trades Exposure
                                 </h2>
                                 <p className="text-[11px] text-zinc-500">
-                                    Real-time open positions reported via each bot's heartbeat stream ({summary?.onlineBotsCount ?? 0}/{sortedBots.length} bots online)
+                                    Real-time open positions reported via each bot's heartbeat stream ({heartBeats.length ?? 0}/{allUsers.length} bots online)
                                 </p>
                             </div>
                         </div>
@@ -630,338 +768,44 @@ const PerformancePage = () => {
                             <div>
                                 <span className="text-zinc-500 mr-1">Active Invested:</span>
                                 <span className="font-bold text-amber-300">
-                                    ${formatCurrency(summary?.activeInvestedMargin ?? 0, 2)}
+                                    {formatCurrency(hbData?.invested ?? 0, 2)}<small> USDT</small>
                                 </span>
                             </div>
                             <div className="h-3.5 w-px bg-zinc-800" />
                             <div>
                                 <span className="text-zinc-500 mr-1">Cumulative Active PnL:</span>
                                 <span
-                                    className={`font-bold ${(summary?.activeUnrealizedPnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                                        }`}
+                                    className={`font-bold ${(hbData?.activeUnrealizedPnl ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
                                 >
-                                    {(summary?.activeUnrealizedPnl ?? 0) >= 0 ? '+' : ''}${formatCurrency(summary?.activeUnrealizedPnl ?? 0, 2)}
+                                    {(hbData?.activeUnrealizedPnl ?? 0) >= 0 ? '+' : ''}{formatCurrency(hbData?.activeUnrealizedPnl ?? 0, 2)}<small> USDT</small>
                                 </span>
                             </div>
                         </div>
                     </div>
 
-                    {activeHeartbeatRows.length === 0 ? (
+                    {hbData.activeTrades === 0 ? (
                         <div className="p-6 text-center text-xs text-zinc-500 bg-[#09090b] border border-zinc-800/80 rounded">
                             No active open positions reported in heartbeat for the selected bots.
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                            {activeHeartbeatRows.map(({ bot, position }) => {
-                                const isLong = position.side === 0;
-                                const priceDec = position.entryPrice < 5 ? 4 : position.entryPrice < 100 ? 3 : 2;
-                                return (
-                                    <div
-                                        key={`${bot.botID}_${position.orderId}`}
-                                        className="bg-[#09090b] border border-[#27272a] hover:border-zinc-700 rounded-lg p-3 space-y-2.5 transition-colors"
-                                    >
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div>
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className="font-bold text-zinc-100 text-xs">{position.symbol}</span>
-                                                    <span
-                                                        className={`text-[9.5px] px-1.5 py-0.2 rounded border font-bold ${isLong
-                                                            ? 'text-emerald-400 bg-emerald-950/60 border-emerald-800'
-                                                            : 'text-rose-400 bg-rose-950/60 border-rose-800'
-                                                            }`}
-                                                    >
-                                                        {isLong ? 'LONG' : 'SHORT'} {position.leverage}x
-                                                    </span>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onOpenUserProfile(bot.botID)}
-                                                    className="text-[10.5px] text-purple-300 hover:text-purple-200 hover:underline flex items-center gap-1 mt-0.5 cursor-pointer"
-                                                >
-                                                    <span>{bot.name}</span>
-                                                    <span className="text-zinc-500">({bot.botID})</span>
-                                                    <ExternalLink className="w-2.5 h-2.5" />
-                                                </button>
-                                            </div>
-
-                                            <div className="text-right">
-                                                <div
-                                                    className={`text-sm font-bold tabular-nums ${position.unrealizedPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                                                        }`}
-                                                >
-                                                    {position.unrealizedPnl >= 0 ? '+' : ''}${formatCurrency(position.unrealizedPnl, 2)}
-                                                </div>
-                                                <div
-                                                    className={`text-[10px] font-semibold ${position.roePercent >= 0 ? 'text-emerald-400/90' : 'text-rose-400/90'
-                                                        }`}
-                                                >
-                                                    {position.roePercent >= 0 ? '+' : ''}{position.roePercent.toFixed(2)}% ROE
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-zinc-800/80 text-[10.5px]">
-                                            <div>
-                                                <span className="text-zinc-500 block">Invested</span>
-                                                <span className="text-amber-300 font-semibold">${formatCurrency(position.investedMargin, 2)}</span>
-                                            </div>
-                                            <div>
-                                                <span className="text-zinc-500 block">Entry → Mark</span>
-                                                <span className="text-zinc-200">
-                                                    {position.entryPrice.toFixed(priceDec)} → {position.markPrice.toFixed(priceDec)}
-                                                </span>
-                                            </div>
-                                            <div className="text-right">
-                                                <span className="text-zinc-500 block">Max Adverse</span>
-                                                <span className="text-rose-400 font-semibold">-{position.maxAdversePercent.toFixed(2)}%</span>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center justify-between text-[10px] text-zinc-500">
-                                            <span className="flex items-center gap-1">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                                HB {formatRelativeHeartbeat(bot.heartbeat.lastHeartbeatAt)} • {bot.heartbeat.latencyMs}ms
-                                            </span>
-                                            <span>Open: {formatTradeDuration(position.openedAt, new Date().toISOString())}</span>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </section>
-
-                {/* Per-Bot / User Sortable Leaderboard Table */}
-                <section className="bg-[#121214] border border-[#27272a] rounded-lg overflow-hidden font-mono">
-                    <div className="px-4 py-3 border-b border-[#27272a] flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h2 className="text-xs uppercase tracking-wider font-semibold text-zinc-200">
-                                Bot & Operator Performance Leaderboard ({sortedBots.length})
-                            </h2>
-                            <p className="text-[11px] text-zinc-500">
-                                Click any column header to sort or select an operator to open their detailed Profile & History page
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left whitespace-nowrap">
-                            <thead className="bg-[#09090b] text-zinc-400 text-[10.5px] uppercase border-b border-[#27272a]">
-                                <tr>
-                                    <th className="px-4 py-2.5">Bot / Operator</th>
-                                    <th className="px-3 py-2.5">Heartbeat</th>
-                                    <th className="px-3 py-2.5 text-right">{sortHeaderBtn('Trades', 'tradesCount')}</th>
-                                    <th className="px-3 py-2.5 text-right">{sortHeaderBtn('Win Rate', 'winRate')}</th>
-                                    <th className="px-3 py-2.5 text-right">{sortHeaderBtn('Reinvested', 'investedMargin')}</th>
-                                    <th className="px-3 py-2.5 text-right">{sortHeaderBtn('Net Profit', 'netProfit')}</th>
-                                    <th className="px-3 py-2.5 text-right">{sortHeaderBtn(`Sage Fee (${feeRatePercent}%)`, 'sageFee')}</th>
-                                    <th className="px-3 py-2.5 text-right">{sortHeaderBtn('ROI %', 'roiOnInvested')}</th>
-                                    <th className="px-3 py-2.5 text-right">{sortHeaderBtn('Max Adv %', 'avgMaxAdversePercent')}</th>
-                                    <th className="px-3 py-2.5 text-right">{sortHeaderBtn('Active Margin', 'activeInvestedMargin')}</th>
-                                    <th className="px-3 py-2.5 text-right">{sortHeaderBtn('Active PnL', 'activeUnrealizedPnl')}</th>
-                                    <th className="px-4 py-2.5 text-right">Profile</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#27272a]/70">
-                                {sortedBots.map((row) => (
-                                    <tr
-                                        key={row.botID}
-                                        className="hover:bg-zinc-900/60 transition-colors"
-                                    >
-                                        <td className="px-4 py-3">
-                                            <div className="flex items-center gap-2.5">
-                                                <div className="w-7 h-7 rounded-full bg-purple-950/70 border border-purple-700/60 flex items-center justify-center text-[11px] font-bold text-purple-200 shrink-0">
-                                                    {row.name.charAt(0)}
-                                                </div>
+                            {heartBeats.map(({ BotID, ActiveTrades }) => {
+                                const UserData = allUsers.find((e) => e.BotID === BotID);
+                                return ActiveTrades.map((position) => {
+                                    const isLong = position.side === Direction.Long;
+                                    const adverseDifference = isLong ? position.entryPrice - position.adverseMove : position.adverseMove - position.entryPrice;
+                                    const adverseMovePercent = (adverseDifference / position.entryPrice) * 100;
+                                    return (
+                                        <div
+                                            key={`${BotID}_${position.orderId}`}
+                                            className="bg-[#09090b] border border-[#27272a] hover:border-zinc-700 rounded-lg p-3 space-y-2.5 transition-colors"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
                                                 <div>
                                                     <div className="flex items-center gap-1.5">
-                                                        <span className="font-bold text-zinc-100">{row.name}</span>
+                                                        <span className="font-bold text-zinc-100 text-xs">{position.symbol}</span>
                                                         <span
-                                                            className={`text-[9px] px-1 rounded border uppercase font-bold ${row.demo
-                                                                ? 'bg-amber-950/60 text-amber-300 border-amber-800/60'
-                                                                : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60'
-                                                                }`}
-                                                        >
-                                                            {row.demo ? 'Demo' : 'Live'}
-                                                        </span>
-                                                    </div>
-                                                    <div className="text-[10px] text-zinc-500">
-                                                        {row.botID} • {row.symbol} {row.leverage}x
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </td>
-
-                                        <td className="px-3 py-3">
-                                            <div className="flex items-center gap-1.5 text-[11px]">
-                                                <span
-                                                    className={`w-2 h-2 rounded-full ${row.heartbeat.state === 'online'
-                                                        ? 'bg-emerald-500 animate-pulse'
-                                                        : row.heartbeat.state === 'halted'
-                                                            ? 'bg-rose-500'
-                                                            : 'bg-amber-400'
-                                                        }`}
-                                                />
-                                                <span
-                                                    className={
-                                                        row.heartbeat.state === 'online'
-                                                            ? 'text-emerald-400'
-                                                            : row.heartbeat.state === 'halted'
-                                                                ? 'text-rose-400'
-                                                                : 'text-amber-400'
-                                                    }
-                                                >
-                                                    {row.heartbeat.state.toUpperCase()}
-                                                </span>
-                                            </div>
-                                            <div className="text-[10px] text-zinc-500">
-                                                {formatRelativeHeartbeat(row.heartbeat.lastHeartbeatAt)}
-                                            </div>
-                                        </td>
-
-                                        <td className="px-3 py-3 text-right text-zinc-200 tabular-nums">
-                                            {row.tradesCount}
-                                        </td>
-
-                                        <td className="px-3 py-3 text-right tabular-nums">
-                                            <span className={row.winRate >= 55 ? 'text-emerald-400 font-semibold' : 'text-zinc-300'}>
-                                                {row.winRate.toFixed(1)}%
-                                            </span>
-                                        </td>
-
-                                        <td className="px-3 py-3 text-right text-sky-300 font-semibold tabular-nums">
-                                            ${formatCurrency(row.investedMargin, 2)}
-                                        </td>
-
-                                        <td className="px-3 py-3 text-right tabular-nums">
-                                            <span className={`font-bold ${row.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                                {row.netProfit >= 0 ? '+' : ''}${formatCurrency(row.netProfit, 2)}
-                                            </span>
-                                        </td>
-
-                                        <td className="px-3 py-3 text-right text-purple-300 font-bold tabular-nums">
-                                            ${formatCurrency(row.sageFee, 2)}
-                                        </td>
-
-                                        <td className="px-3 py-3 text-right tabular-nums">
-                                            <span className={row.roiOnInvested >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                                                {row.roiOnInvested >= 0 ? '+' : ''}{row.roiOnInvested.toFixed(1)}%
-                                            </span>
-                                        </td>
-
-                                        <td className="px-3 py-3 text-right text-amber-400 tabular-nums">
-                                            {row.avgMaxAdversePercent.toFixed(2)}%
-                                        </td>
-
-                                        <td className="px-3 py-3 text-right tabular-nums">
-                                            {row.activeInvestedMargin > 0 ? (
-                                                <span className="text-amber-300 font-semibold">
-                                                    ${formatCurrency(row.activeInvestedMargin, 2)}
-                                                </span>
-                                            ) : (
-                                                <span className="text-zinc-600">Flat</span>
-                                            )}
-                                        </td>
-
-                                        <td className="px-3 py-3 text-right tabular-nums">
-                                            {row.activeTradesCount > 0 ? (
-                                                <span
-                                                    className={`font-bold ${row.activeUnrealizedPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                                                        }`}
-                                                >
-                                                    {row.activeUnrealizedPnl >= 0 ? '+' : ''}${formatCurrency(row.activeUnrealizedPnl, 2)}
-                                                </span>
-                                            ) : (
-                                                <span className="text-zinc-600">—</span>
-                                            )}
-                                        </td>
-
-                                        <td className="px-4 py-3 text-right">
-                                            <button
-                                                type="button"
-                                                onClick={() => onOpenUserProfile(row.botID)}
-                                                className="px-2.5 py-1 rounded bg-purple-950/60 hover:bg-purple-900/80 border border-purple-700/70 text-purple-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
-                                            >
-                                                <UserIcon className="w-3 h-3" />
-                                                <span>Profile</span>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                {/* Filtered Trades Ledger */}
-                <section className="bg-[#121214] border border-[#27272a] rounded-lg overflow-hidden font-mono">
-                    <div className="px-4 py-3 border-b border-[#27272a] flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h2 className="text-xs uppercase tracking-wider font-semibold text-zinc-200">
-                                Contributing Trade Records ({data?.trades.length ?? 0})
-                            </h2>
-                            <p className="text-[11px] text-zinc-500">
-                                Source MongoDB ITrades entries matching your selected date window and bots
-                            </p>
-                        </div>
-                        {(data?.trades.length ?? 0) > 15 && (
-                            <button
-                                type="button"
-                                onClick={() => setShowAllTrades((v) => !v)}
-                                className="px-2.5 py-1 rounded bg-zinc-900 hover:bg-zinc-800 border border-[#27272a] text-zinc-300 text-[11px] cursor-pointer"
-                            >
-                                {showAllTrades ? 'Show Top 15' : `Show All ${data?.trades.length}`}
-                            </button>
-                        )}
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-left whitespace-nowrap">
-                            <thead className="bg-[#09090b] text-zinc-400 text-[10.5px] uppercase border-b border-[#27272a]">
-                                <tr>
-                                    <th className="px-4 py-2.5">Open → Close</th>
-                                    <th className="px-3 py-2.5">Bot ID</th>
-                                    <th className="px-3 py-2.5">Symbol / Side</th>
-                                    <th className="px-3 py-2.5 text-right">Margin</th>
-                                    <th className="px-3 py-2.5 text-right">Notional</th>
-                                    <th className="px-3 py-2.5 text-right">Max Adv %</th>
-                                    <th className="px-3 py-2.5 text-right">Gross PnL</th>
-                                    <th className="px-3 py-2.5 text-right">Trading Net</th>
-                                    <th className="px-3 py-2.5 text-right">Sage ({feeRatePercent}%)</th>
-                                    <th className="px-4 py-2.5">Exit Reason</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#27272a]/70">
-                                {displayedTrades.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={10} className="px-4 py-8 text-center text-zinc-500">
-                                            No trades matched the current filters.
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    displayedTrades.map((t) => {
-                                        const isLong = t.side === TradeSide.Long || t.side === 0;
-                                        const tradingNet = (t.realizedProfit || 0) - (t.commission || 0);
-                                        const sageFee = tradingNet > 0 ? tradingNet * (feeRatePercent / 100) : 0;
-                                        return (
-                                            <tr key={t.uid} className="hover:bg-zinc-900/50">
-                                                <td className="px-4 py-2.5">
-                                                    <TradeTimeWindow openTime={t.Timestamp} closeTime={t.closeTime} />
-                                                </td>
-                                                <td className="px-3 py-2.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => onOpenUserProfile(t.BotID || 'SAGE-792')}
-                                                        className="text-purple-300 hover:underline font-semibold cursor-pointer"
-                                                    >
-                                                        {t.BotID || 'SAGE-792'}
-                                                    </button>
-                                                </td>
-                                                <td className="px-3 py-2.5">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className="font-bold text-zinc-100">{t.symbol}</span>
-                                                        <span
-                                                            className={`text-[9px] px-1 py-0.2 rounded border font-bold ${isLong
+                                                            className={`text-[9.5px] px-1.5 py-0.2 rounded border font-bold ${isLong
                                                                 ? 'text-emerald-400 bg-emerald-950/60 border-emerald-800'
                                                                 : 'text-rose-400 bg-rose-950/60 border-rose-800'
                                                                 }`}
@@ -969,39 +813,61 @@ const PerformancePage = () => {
                                                             {isLong ? 'LONG' : 'SHORT'}
                                                         </span>
                                                     </div>
-                                                </td>
-                                                <td className="px-3 py-2.5 text-right text-sky-300 tabular-nums">
-                                                    ${formatCurrency(t.margin ?? 0, 2)}
-                                                </td>
-                                                <td className="px-3 py-2.5 text-right text-zinc-300 tabular-nums">
-                                                    ${formatCurrency(t.notional || 0, 2)}
-                                                </td>
-                                                <td className="px-3 py-2.5 text-right text-amber-400 tabular-nums">
-                                                    -{(t.maxAdversePercent ?? 0).toFixed(2)}%
-                                                </td>
-                                                <td
-                                                    className={`px-3 py-2.5 text-right tabular-nums ${t.realizedProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                                                        }`}
-                                                >
-                                                    {t.realizedProfit >= 0 ? '+' : ''}${formatCurrency(t.realizedProfit, 2)}
-                                                </td>
-                                                <td
-                                                    className={`px-3 py-2.5 text-right font-bold tabular-nums ${tradingNet >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                                                        }`}
-                                                >
-                                                    {tradingNet >= 0 ? '+' : ''}${formatCurrency(tradingNet, 2)}
-                                                </td>
-                                                <td className="px-3 py-2.5 text-right text-purple-300 font-semibold tabular-nums">
-                                                    ${formatCurrency(sageFee, 2)}
-                                                </td>
-                                                <td className="px-4 py-2.5 text-zinc-400">{t.Reason || 'Exit'}</td>
-                                            </tr>
-                                        );
-                                    })
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => router.push(`/profile/${BotID}`)}
+                                                        className="text-[10.5px] text-purple-300 hover:text-purple-200 hover:underline flex items-center gap-1 mt-0.5 cursor-pointer"
+                                                    >
+                                                        <span>{UserData?.Name}</span>
+                                                        <span className="text-zinc-500">({BotID})</span>
+                                                        <ExternalLink className="w-2.5 h-2.5" />
+                                                    </button>
+                                                </div>
+
+                                                <div className="text-right">
+                                                    <div
+                                                        className={`text-sm font-bold tabular-nums ${position.unrealizedPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
+                                                    >
+                                                        {position.unrealizedPnl >= 0 ? '+' : ''}{formatCurrency(position.unrealizedPnl, 2)}
+                                                    </div>
+                                                    <div
+                                                        className={`text-[10px] font-semibold ${position.roe >= 0 ? 'text-emerald-400/90' : 'text-rose-400/90'}`}
+                                                    >
+                                                        {position.roe >= 0 ? '+' : ''}{position.roe.toFixed(2)}% ROE
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-zinc-800/80 text-[10.5px]">
+                                                <div>
+                                                    <span className="text-zinc-500 block">Invested</span>
+                                                    <span className="text-amber-300 font-semibold">{formatCurrency(position.isoWallet, 2)}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="text-zinc-500 block">Entry → Mark</span>
+                                                    <span className="text-zinc-200">
+                                                        {position.entryPrice.toFixed(2)} → {position.markPrice.toFixed(2)}
+                                                    </span>
+                                                </div>
+                                                <div className="text-right">
+                                                    <span className="text-zinc-500 block">Max Adverse</span>
+                                                    <span className="text-rose-400 font-semibold">-{adverseMovePercent.toFixed(2)}%</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center justify-between text-[10px] text-zinc-500">
+                                                <span className="flex items-center gap-1">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                                    HB Just now
+                                                </span>
+                                                <span>Open: {formatTradeDuration(position.openTime.toString(), new Date().toISOString())}</span>
+                                            </div>
+                                        </div>
+                                    );
+                                })
+                            })}
+                        </div>
+                    )}
                 </section>
             </main>
 

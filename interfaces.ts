@@ -35,6 +35,7 @@ export interface HeartbeatActiveTrade {
     tpPerc: number;
     isoWallet: number;
     adverseMove: number;
+    openTime: Date;
 }
 
 export interface BotHeartbeat {
