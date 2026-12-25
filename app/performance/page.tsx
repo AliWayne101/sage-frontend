@@ -30,7 +30,7 @@ const PerformancePage = () => {
     const [summary, setSummary] = useState<AnalyticsSummary | undefined>(undefined);
     const [pieDimension, setPieDimension] = useState<'bot' | 'symbol' | 'reason'>('bot');
     const [pieMetric, setPieMetric] = useState<'profit' | 'fee' | 'invested'>('fee');
-    const [isSandbox, setIsSandbox] = useState(false);
+    const [isSandbox, setIsSandbox] = useState(true);
     const [profileAnalytics, setProfileAnalytics] = useState<ProfileAnalytics | undefined>(undefined);
     const [loadedTrades, setLoadedTrades] = useState<ITrades[]>([]);
     const [targetDates, setTargetDates] = useState({
@@ -105,8 +105,8 @@ const PerformancePage = () => {
         try {
             const users = await getAllUsers();
             setAllUsers(users);
-        } catch (error) {
-            console.log(error);
+        } catch (err) {
+            console.log(err);
         }
     }
 
@@ -138,9 +138,6 @@ const PerformancePage = () => {
                     GetTrades(_from, _to, isSandbox ? Exchange.SANDBOX : Exchange.LIVE),
                     getAllTransactionsByTimeRange(_from, _to),
                 ]);
-
-                console.log(trades.length);
-                console.log(transactions.length);
 
                 const scopedTrades =
                     selectedBotIDs.length === 0
@@ -222,7 +219,7 @@ const PerformancePage = () => {
                 formattedValue: `${formatCurrency(sumUp, 2)} USDT`,
             };
         });
-    }, [loadedTrades, pieDimension, pieMetric])
+    }, [loadedTrades, pieDimension, pieMetric, selectedBotIDs.length])
 
     const selectedBotsLabel =
         selectedBotIDs.length === 0
@@ -475,7 +472,7 @@ const PerformancePage = () => {
                             <button
                                 type="button"
                                 onClick={handleSelectAllBots}
-                                className={`px-2 py-1 rounded text-[11px] border transition-colors cursor-pointer ${selectedBotIDs.length === 0
+                                className={`px-2 py-1 rounded text-[11px] border transition-colors cursor-pointer ${selectedBotIDs.length === allUsers.length
                                     ? 'bg-purple-950/70 border-purple-700 text-purple-200 font-semibold'
                                     : 'bg-[#09090b] border-[#27272a] text-zinc-400 hover:text-zinc-200'
                                     }`}
@@ -631,7 +628,7 @@ const PerformancePage = () => {
                         overviewTitle="Net Profit:"
                         overviewData={`${(summary?.totalNetProfit ?? 0) >= 0 ? '+' : ''}${formatCurrency(summary?.totalNetProfit ?? 0, 2)} USDT`}
                         data={profileAnalytics?.cumulativePnlData ?? []}
-                        valueLabel="Cumulative Net Profit"
+                        valueLabel="Net Profit"
                         valueFormatter={(val) => `${val >= 0 ? '+' : ''}$${formatCurrency(val, 2)}`}
                     />
 
@@ -639,10 +636,10 @@ const PerformancePage = () => {
                         title={`Cumulative Sage Fee Revenue`}
                         description={`Running platform fee earnings modeled of cumulative net profit`}
                         overviewTitle="Sage Fee:"
-                        overviewData={`$${formatCurrency(summary?.totalSageFee ?? 0, 2)}`}
+                        overviewData={`${formatCurrency(summary?.totalSageFee ?? 0, 2)} USDT`}
                         data={profileAnalytics?.cumulativeFeeData ?? []}
                         valueLabel={`Sage Fee`}
-                        valueFormatter={(val) => `$${formatCurrency(val, 2)}`}
+                        valueFormatter={(val) => `${formatCurrency(val, 2)} USDT`}
                     />
                 </section>
 
