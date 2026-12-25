@@ -68,7 +68,9 @@ const PerformancePage = () => {
     };
 
     const handleSelectAllBots = () => {
-        setSelectedBotIDs([]);
+        setSelectedBotIDs(
+            allUsers.map((e) => e.BotID)
+        );
     };
 
     const toggleBotSelection = (botID: string) => {
@@ -136,6 +138,9 @@ const PerformancePage = () => {
                     GetTrades(_from, _to, isSandbox ? Exchange.SANDBOX : Exchange.LIVE),
                     getAllTransactionsByTimeRange(_from, _to),
                 ]);
+
+                console.log(trades.length);
+                console.log(transactions.length);
 
                 const scopedTrades =
                     selectedBotIDs.length === 0
