@@ -105,6 +105,7 @@ const PerformancePage = () => {
         try {
             const users = await getAllUsers();
             setAllUsers(users);
+            setSelectedBotIDs(users.map((e) => e.BotID));
         } catch (err) {
             console.log(err);
         }
