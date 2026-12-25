@@ -90,7 +90,8 @@ export interface TradeAnalytics {
 }
 
 export interface ProfileAnalytics extends TradeAnalytics {
-    pieChartData: PieChartSlice[]
+    pieChartData: PieChartSlice[];
+    cumulativeFeeData: CustomLineChartInsideData[];
 }
 
 export interface TradeMetrics {
@@ -335,10 +336,12 @@ export interface AnalyticsSummary {
         long: sideBreakdownAnalticsSummary,
         short: sideBreakdownAnalticsSummary
     };
+    symbolBreakdown: sideBreakdownAnalticsSummary[],
     transactions: ITransaction[];
 }
 
 export interface sideBreakdownAnalticsSummary {
+    label: string;
     tradesCount: number;
     netProfit: number;
     winRate: number;

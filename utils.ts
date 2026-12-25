@@ -386,6 +386,7 @@ export const ConstructProfileAnalytics = (
     let runningGrossPnl = 0;
     let totalFees = 0;
     const cumulativePnlData: CustomLineChartInsideData[] = [];
+    const cumulativeFeeData: CustomLineChartInsideData[] = [];
     const breakdownChartData: { day: string; fee: number; pnl: number, reinvest: number }[] = [];
 
     let idx = 0;
@@ -407,6 +408,13 @@ export const ConstructProfileAnalytics = (
             date: label,
             value: Number(runningNetPnl.toFixed(2)),
             value2: Number(m.grossPnl.toFixed(2)),
+        });
+
+        cumulativeFeeData.push({
+            id: idx,
+            date: label,
+            value: Number(totalFees.toFixed(2)),
+            value2: Number(m.fee.toFixed(2))
         });
 
         breakdownChartData.push({
@@ -432,7 +440,8 @@ export const ConstructProfileAnalytics = (
             totalNetPnl: Number(runningNetPnl.toFixed(2)),
             totalFees: Number(totalFees.toFixed(3)),
         },
-        pieChartData: exitReasonData
+        pieChartData: exitReasonData,
+        cumulativeFeeData: cumulativeFeeData
     };
 };
 
@@ -464,9 +473,13 @@ export const ComputeAnalytics = (trades: ITrades[], transactions: ITransaction[]
     let shortWins = 0;
 
     const breakdown: { long: sideBreakdownAnalticsSummary; short: sideBreakdownAnalticsSummary } = {
-        long: { investedMargin: 0, netProfit: 0, tradesCount: 0, winRate: 0 },
-        short: { investedMargin: 0, netProfit: 0, tradesCount: 0, winRate: 0 },
+        long: { investedMargin: 0, netProfit: 0, tradesCount: 0, winRate: 0, label: "" },
+        short: { investedMargin: 0, netProfit: 0, tradesCount: 0, winRate: 0, label: "" },
     };
+
+    const symbolBreakdown: sideBreakdownAnalticsSummary[] = [];
+    // const symbolWinrate: { symbol: string, win: number, lose: number }[] = [];
+    const statsBySymbol: Record<string, { win: number, lose: number }> = {};
 
     for (const trade of trades) {
         if (trade.closeTime && trade.Timestamp) {
@@ -515,6 +528,31 @@ export const ComputeAnalytics = (trades: ITrades[], transactions: ITransaction[]
             breakdown.short.tradesCount++;
             if (isWin) shortWins++;
         }
+
+        const symbolExists = symbolBreakdown.find((e) => e.label === trade.symbol);
+        if (symbolExists) {
+            symbolExists.investedMargin += trade.isolatedWallet;
+            symbolExists.netProfit += (trade.realizedProfit - trade.commission);
+            symbolExists.tradesCount++;
+        } else {
+            symbolBreakdown.push({
+                investedMargin: trade.isolatedWallet,
+                label: trade.symbol,
+                netProfit: (trade.realizedProfit - trade.commission),
+                tradesCount: 1,
+                winRate: 0
+            });
+        }
+
+        if (!statsBySymbol[trade.symbol]) {
+            statsBySymbol[trade.symbol] = { win: 0, lose: 0 }
+        }
+
+        if (trade.realizedProfit > 0) {
+            statsBySymbol[trade.symbol].win += 1;
+        } else if (trade.realizedProfit < 0) {
+            statsBySymbol[trade.symbol].lose += 1;
+        }
     }
 
     const totalTrades = trades.length;
@@ -528,7 +566,14 @@ export const ComputeAnalytics = (trades: ITrades[], transactions: ITransaction[]
     const earliest = trades[trades.length - 1]?.Timestamp;
     const diffDays = earliest && latest
         ? Math.max(1, spanInDays(new Date(earliest).toISOString().slice(0, 10), new Date(latest).toISOString().slice(0, 10)))
-        : 1
+        : 1;
+
+    for (const [symbol, outcome] of Object.entries(statsBySymbol)) {
+        const total = outcome.win + outcome.lose;
+        const winRate = total > 0 ? (outcome.win / total) * 100 : 0;
+        const symb = symbolBreakdown.find((e) => e.label === symbol);
+        if (symb) symb.winRate = winRate;
+    }
 
     return {
         avgHoldMinutes: totalTrades > 0 ? totalTradeTime / totalTrades : 0,
@@ -554,6 +599,7 @@ export const ComputeAnalytics = (trades: ITrades[], transactions: ITransaction[]
         worstMaxAdversePercent: worstMaxAdverseMovePercent,
         transactions: transactions || [],
         sideBreakdown: breakdown,
-        profitPerDay: parseFloat((totalNetProfit / diffDays).toFixed(2))
+        profitPerDay: parseFloat((totalNetProfit / diffDays).toFixed(2)),
+        symbolBreakdown: symbolBreakdown
     };
 }

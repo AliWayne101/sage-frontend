@@ -1,19 +1,21 @@
 "use client"
 import React, { useEffect, useMemo, useState } from 'react'
-import { Activity, AlertTriangle, ArrowLeft, Bot, Calendar, Check, ChevronDown, ChevronUp, Clock, DollarSign, ExternalLink, Filter, FlaskConical, InfinityIcon, Layers, PieChartIcon, Radio, RefreshCw, ShieldCheck, TrendingDown, TrendingUp, Users } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowLeft, Bot, Calendar, Check, ChevronDown, ChevronUp, Clock, DollarSign, ExternalLink, Filter, FlaskConical, InfinityIcon, Layers, Percent, PieChartIcon, Radio, RefreshCw, ShieldCheck, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getIsoDateOffset } from '@/section/UserProfile';
-import { ComputeAnalytics, formatCurrency, formatDurationMinutes, formatTradeDuration } from '@/utils';
+import { ComputeAnalytics, ConstructProfileAnalytics, formatCurrency, formatDurationMinutes, formatTradeDuration, spanInDays } from '@/utils';
 import CustomLineChart from '@/components/CustomLineChart';
 import CustomBarChart from '@/components/CustomBarChart';
-import CustomPieChart from '@/components/CustomPieChart';
-import { AnalyticsSummary, BotHeartbeat, Direction, Exchange, IUserInfoRuntime } from '@/interfaces';
+import CustomPieChart, { PieChartSlice } from '@/components/CustomPieChart';
+import { AnalyticsSummary, BotHeartbeat, Direction, Exchange, IUserInfoRuntime, ProfileAnalytics } from '@/interfaces';
 import Footer from '@/section/Footer';
 import { getAllUsers } from '../actions/user.actions';
 import { server } from '../actions/server.actions';
 import { LOAD_INTERVAL } from '@/constants';
 import { GetTrades } from '../actions/trades.actions';
 import { getAllTransactionsByTimeRange } from '../actions/transactions.actions';
+import { ITrades } from '@/schema/trades';
+import FullScreenLoading from '@/section/FullScreenLoading';
 
 type DatePreset = 'today' | 'yesterday' | 'weekly' | '30d' | 'all' | 'custom';
 
@@ -29,8 +31,10 @@ const PerformancePage = () => {
     const [pieDimension, setPieDimension] = useState<'bot' | 'symbol' | 'reason'>('bot');
     const [pieMetric, setPieMetric] = useState<'profit' | 'fee' | 'invested'>('fee');
     const [isSandbox, setIsSandbox] = useState(false);
+    const [profileAnalytics, setProfileAnalytics] = useState<ProfileAnalytics | undefined>(undefined);
+    const [loadedTrades, setLoadedTrades] = useState<ITrades[]>([]);
     const [targetDates, setTargetDates] = useState({
-        from: getIsoDateOffset(0),
+        from: getIsoDateOffset(6),
         to: getIsoDateOffset(0)
     });
 
@@ -95,11 +99,19 @@ const PerformancePage = () => {
         };
     }, [heartBeats])
 
-    const fetchData = async () => {
-        setLoading(true);
+    const fetchUsers = async () => {
         try {
             const users = await getAllUsers();
             setAllUsers(users);
+        } catch (error) {
+            console.log(error);
+        }
+    }
+
+    const fetchData = async () => {
+        setLoading(true);
+        try {
+            setError(null);
             const _hData = await server<BotHeartbeat[]>({ request: "allHeartbeats" });
             setHeartBeats(_hData);
         } catch (err) {
@@ -120,11 +132,13 @@ const PerformancePage = () => {
                 GetTrades(_from, _to, isSandbox ? Exchange.SANDBOX : Exchange.LIVE),
                 getAllTransactionsByTimeRange(_from, _to)
             ]);
+            setLoadedTrades(trades);
             const _summary = ComputeAnalytics(trades, transactions);
             setSummary(_summary);
 
-            //Under development
-            //Generate chart data
+            const diffDays = spanInDays(_from, _to);
+            const _profileAnalytics = ConstructProfileAnalytics(trades, diffDays);
+            setProfileAnalytics(_profileAnalytics);
         } catch (err) {
             console.log(err);
             setError("Unable to load the analytical data");
@@ -148,12 +162,64 @@ const PerformancePage = () => {
         return () => clearInterval(interval);
     }, [fetchData])
 
+    useEffect(() => {
+        fetchUsers();
+        fetchData();
+        fetchAnalytics();
+    }, [])
+
+    const SLICE_COLORS = [
+        "#38bdf8",
+        "#34d399",
+        "#fbbf24",
+        "#f87171",
+        "#a78bfa",
+        "#fb923c",
+    ];
+
+    const pieData: PieChartSlice[] = useMemo(() => {
+        let dimensionGroup: Partial<Record<string, ITrades[]>> = {};
+        if (pieDimension === "bot") {
+            dimensionGroup = Object.groupBy(loadedTrades, (trade) => trade.BotID);
+        } else if (pieDimension === "reason") {
+            dimensionGroup = Object.groupBy(loadedTrades, (trade) => trade.Reason);
+        } else if (pieDimension === "symbol") {
+            dimensionGroup = Object.groupBy(loadedTrades, (trade) => trade.symbol);
+        }
+
+        return Object.entries(dimensionGroup).map(([key, trades], index) => {
+            const list = trades ?? [];
+
+            const sumUp = list.reduce((acc, trade) => {
+                if (pieMetric === "profit") {
+                    return acc + ((trade.realizedProfit ?? 0) - (trade.commission ?? 0));
+                }
+                if (pieMetric === "fee") {
+                    return acc + (trade.serviceFee ?? 0);
+                }
+                return acc + (trade.isolatedWallet ?? 0);
+            }, 0);
+
+            return {
+                name: key,
+                value: sumUp,
+                color: SLICE_COLORS[index % SLICE_COLORS.length],
+                formattedValue: `${formatCurrency(sumUp, 2)} USDT`,
+            };
+        });
+    }, [loadedTrades, pieDimension, pieMetric])
+
     const selectedBotsLabel =
         selectedBotIDs.length === 0
             ? `All Fleet Bots (${allUsers.length || 6})`
             : selectedBotIDs.length === 1
                 ? selectedBotIDs[0]
                 : `${selectedBotIDs.length} Bots Selected`;
+
+
+    if (profileAnalytics === undefined) {
+        return <FullScreenLoading message="FETCHING DATA..." />;
+    }
 
     return (
         <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col font-sans">
@@ -548,8 +614,8 @@ const PerformancePage = () => {
                         title="Cumulative Net Profit Curve"
                         description="Running trading net profit (gross minus exchange commissions) across selected bots"
                         overviewTitle="Net Profit:"
-                        overviewData={`${(summary?.totalNetProfit ?? 0) >= 0 ? '+' : ''}$${formatCurrency(summary?.totalNetProfit ?? 0, 2)}`}
-                        data={cumulativeProfitCurve}
+                        overviewData={`${(summary?.totalNetProfit ?? 0) >= 0 ? '+' : ''}${formatCurrency(summary?.totalNetProfit ?? 0, 2)} USDT`}
+                        data={profileAnalytics?.cumulativePnlData ?? []}
                         valueLabel="Cumulative Net Profit"
                         valueFormatter={(val) => `${val >= 0 ? '+' : ''}$${formatCurrency(val, 2)}`}
                     />
@@ -559,8 +625,8 @@ const PerformancePage = () => {
                         description={`Running platform fee earnings modeled of cumulative net profit`}
                         overviewTitle="Sage Fee:"
                         overviewData={`$${formatCurrency(summary?.totalSageFee ?? 0, 2)}`}
-                        data={cumulativeFeeCurve}
-                        valueLabel={`Sage Fee (${feeRatePercent}%)`}
+                        data={profileAnalytics?.cumulativeFeeData ?? []}
+                        valueLabel={`Sage Fee`}
                         valueFormatter={(val) => `$${formatCurrency(val, 2)}`}
                     />
                 </section>
@@ -571,28 +637,48 @@ const PerformancePage = () => {
                         <CustomBarChart
                             title="Daily Performance Breakdown"
                             description="Compare daily net profit, Sage fee revenue, reinvested margin, and notional volume"
-                            data={barChartData}
-                            metrics={barChartMetrics}
-                            defaultMetric="netProfit"
+                            data={profileAnalytics?.breakdownData.chartData ?? []}
+                            metrics={[
+                                {
+                                    key: 'pnl',
+                                    text: 'Net Profit',
+                                    color: '#10b981',
+                                    icon: TrendingUp,
+                                    description: 'Daily trading net profit (gross realized profit minus exchange commissions)',
+                                },
+                                {
+                                    key: 'fee',
+                                    text: `Sage Fee`,
+                                    color: '#a855f7',
+                                    icon: Percent,
+                                    description: `Daily Sage platform revenue calculated of positive net profit`,
+                                },
+                                {
+                                    key: 'reinvest',
+                                    text: 'Reinvested',
+                                    color: '#38bdf8',
+                                    icon: Layers,
+                                    description: 'Cumulative isolated margin invested & recycled across executed trades per day',
+                                },
+                            ]}
+                            defaultMetric="pnl"
                             xDataKey="day"
-                            valueFormatter={(v) => `$${formatCurrency(v, 0)}`}
+                            valueFormatter={(v) => `${formatCurrency(v, 2)} USDT`}
                             overviewTitle={(key) => {
-                                if (key === 'sageFee') return `Total Fee:`;
-                                if (key === 'investedMargin') return 'Total Reinvested:';
-                                if (key === 'notional') return 'Total Volume:';
+                                if (key === 'fee') return `Total Fee:`;
+                                if (key === 'reinvest') return 'Total Reinvested:';
                                 return 'Net Total:';
                             }}
                             overviewData={(key) => {
-                                if (key === 'sageFee') return `$${formatCurrency(summary?.totalSageFee ?? 0, 2)}`;
-                                if (key === 'investedMargin') return `$${formatCurrency(summary?.totalInvestedMargin ?? 0, 2)}`;
-                                if (key === 'notional') return `$${formatCurrency(summary?.totalNotionalVolume ?? 0, 0)}`;
+                                if (key === 'fee') return `${formatCurrency(summary?.totalSageFee ?? 0, 2)} USDT`;
+                                if (key === 'reinvest') return `${formatCurrency(summary?.totalInvestedMargin ?? 0, 2)} USDT`;
                                 const n = summary?.totalNetProfit ?? 0;
-                                return `${n >= 0 ? '+' : ''}$${formatCurrency(n, 2)}`;
+                                return `${n >= 0 ? '+' : ''}${formatCurrency(n, 2)} USDT`;
                             }}
                             cellColor={(val, _entry, key) => {
-                                if (key === 'netProfit') return val >= 0 ? '#10b981' : '#f43f5e';
-                                if (key === 'sageFee') return '#a855f7';
-                                if (key === 'investedMargin') return '#38bdf8';
+                                if (key === 'pnl') return val >= 0 ? '#10b981' : '#f43f5e';
+                                if (key === 'fee') return '#a855f7';
+                                if (key === 'reinvest') return '#38bdf8';
                                 return '#fbbf24';
                             }}
                             emptyMessage="No closed trades inside the selected date window"
@@ -646,10 +732,10 @@ const PerformancePage = () => {
                                 title={`Share by ${pieDimension === 'bot' ? 'Bot / User' : pieDimension === 'symbol' ? 'Trading Pair' : 'Exit Reason'}`}
                                 description={`Contribution to ${pieMetric === 'fee' ? `Sage Fee` : pieMetric === 'profit' ? 'Positive Net Profit' : 'Reinvested Margin'}`}
                                 overviewTitle="Total:"
-                                overviewData={`$${formatCurrency(pieTotal, 2)}`}
+                                overviewData={`$${formatCurrency(pieData.reduce((acc, d) => acc + d.value, 0), 2)}`}
                                 data={pieData}
                                 centerLabel={pieMetric === 'fee' ? 'Fee Pool' : pieMetric === 'profit' ? 'Net Pool' : 'Margin'}
-                                centerValue={`$${formatCurrency(pieTotal, 0)}`}
+                                centerValue={`$${formatCurrency(pieData.reduce((acc, d) => acc + d.value, 0), 0)}`}
                             />
                         </div>
                     </div>
@@ -725,10 +811,10 @@ const PerformancePage = () => {
                             Pair Performance Snapshot
                         </h3>
                         <div className="space-y-1.5 max-h-[124px] overflow-y-auto pr-1">
-                            {(summary?.symbolBreakdown).length === 0 ? (
+                            {summary?.symbolBreakdown.length === 0 ? (
                                 <p className="text-xs text-zinc-500 py-4 text-center">No pair data in range</p>
                             ) : (
-                                (summary?.symbolBreakdown).map((sym) => (
+                                summary?.symbolBreakdown.map((sym) => (
                                     <div
                                         key={sym.label}
                                         className="flex items-center justify-between text-xs bg-[#09090b] border border-zinc-800/80 rounded px-2.5 py-1.5"
