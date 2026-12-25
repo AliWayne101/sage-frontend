@@ -1,5 +1,5 @@
 "use client"
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Activity, AlertTriangle, ArrowLeft, Bot, Calendar, Check, ChevronDown, ChevronUp, Clock, DollarSign, ExternalLink, Filter, FlaskConical, InfinityIcon, Layers, Percent, PieChartIcon, Radio, RefreshCw, ShieldCheck, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getIsoDateOffset } from '@/section/UserProfile';
@@ -122,28 +122,38 @@ const PerformancePage = () => {
         }
     }
 
-    const fetchAnalytics = async (from: string | null = null, to: string | null = null) => {
-        const _from = from === null ? targetDates.from : from;
-        const _to = to === null ? targetDates.to : to;
+    const fetchAnalytics = useCallback(
+        async (
+            from: string | null = null,
+            to: string | null = null
+        ) => {
+            const _from = from === null ? targetDates.from : from;
+            const _to = to === null ? targetDates.to : to;
 
-        try {
-            setError(null);
-            const [trades, transactions] = await Promise.all([
-                GetTrades(_from, _to, isSandbox ? Exchange.SANDBOX : Exchange.LIVE),
-                getAllTransactionsByTimeRange(_from, _to)
-            ]);
-            setLoadedTrades(trades);
-            const _summary = ComputeAnalytics(trades, transactions);
-            setSummary(_summary);
+            try {
+                setError(null);
+                const [trades, transactions] = await Promise.all([
+                    GetTrades(_from, _to, isSandbox ? Exchange.SANDBOX : Exchange.LIVE),
+                    getAllTransactionsByTimeRange(_from, _to),
+                ]);
 
-            const diffDays = spanInDays(_from, _to);
-            const _profileAnalytics = ConstructProfileAnalytics(trades, diffDays);
-            setProfileAnalytics(_profileAnalytics);
-        } catch (err) {
-            console.log(err);
-            setError("Unable to load the analytical data");
-        }
-    }
+                const scopedTrades =
+                    selectedBotIDs.length === 0
+                        ? trades
+                        : trades.filter((t) => selectedBotIDs.includes(t.BotID));
+
+                setLoadedTrades(scopedTrades);
+                setSummary(ComputeAnalytics(scopedTrades, transactions));
+
+                const diffDays = spanInDays(_from, _to);
+                setProfileAnalytics(ConstructProfileAnalytics(scopedTrades, diffDays));
+            } catch (err) {
+                console.log(err);
+                setError("Unable to load the analytical data");
+            }
+        },
+        [targetDates.from, targetDates.to, isSandbox, selectedBotIDs]
+    );
 
     const handleApplyCustomRange = (e: React.FormEvent) => {
         e.preventDefault();
@@ -157,16 +167,16 @@ const PerformancePage = () => {
     }
 
     useEffect(() => {
-        fetchData();
-        const interval = setInterval(fetchData, LOAD_INTERVAL);
-        return () => clearInterval(interval);
-    }, [fetchData])
-
-    useEffect(() => {
         fetchUsers();
         fetchData();
         fetchAnalytics();
-    }, [])
+
+        const interval = setInterval(() => {
+            fetchData();
+        }, LOAD_INTERVAL);
+
+        return () => clearInterval(interval);
+    }, []);
 
     const SLICE_COLORS = [
         "#38bdf8",
