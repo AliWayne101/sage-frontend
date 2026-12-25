@@ -201,7 +201,7 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
 
     const closeConfirmModal = () => {
         if (confirmModal.isOpen)
-            setConfirmModal({ isOpen: false, message: "", onConfirm: () => { }, onClose: () => { } });
+            setConfirmModal({ isLoading: false, isOpen: false, message: "", onConfirm: () => { }, onClose: () => { } });
     };
 
     const handleForceClose = (targetTrade?: HeartbeatActiveTrade) => {
@@ -263,15 +263,14 @@ const UserDashboard = ({ BotID }: UserDashboardProps) => {
 
             if (!serverResponse || typeof serverResponse.success === 'undefined') {
                 setErrorNotice("Error: Invalid response from server");
-                return;
             }
 
             if (!serverResponse.success) {
                 setErrorNotice("Unknown server error");
-                return;
+            } else {
+                setActionNotice(`Force Close executed successfully!`);
             }
-
-            setActionNotice(`Force Close executed successfully!`);
+            closeConfirmModal();
         } catch (error: any) {
             setErrorNotice("Error: Unable to send request to server");
         } finally {
