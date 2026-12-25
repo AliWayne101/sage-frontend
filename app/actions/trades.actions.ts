@@ -242,6 +242,8 @@ export async function GetTrades(_from: string, _to: string, tradeExchange: Excha
         query.Timestamp = _timestamp;
     }
 
+    console.log(query);
+
     const trades = await TradesModel.find(query).sort({ Timestamp: -1 }).lean();
     return JSON.parse(JSON.stringify(trades))
 }
