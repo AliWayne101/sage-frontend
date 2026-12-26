@@ -497,7 +497,7 @@ export const ComputeAnalytics = (trades: ITrades[], transactions: ITransaction[]
         } else if (isWin) {
             totalProfit += (trade.realizedProfit - trade.commission);
             winningTrades++;
-            netOverallBotProfit += trade.realizedProfit - trade.serviceFee;
+            netOverallBotProfit += (trade.realizedProfit - trade.serviceFee - trade.commission);
             totalSageFee += trade.serviceFee;
         }
 

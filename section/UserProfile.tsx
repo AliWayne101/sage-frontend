@@ -5,9 +5,9 @@ import CustomLineChart, { CustomLineChartInsideData } from '@/components/CustomL
 import CustomPieChart, { PieChartSlice } from '@/components/CustomPieChart';
 import { AnalyticsSummary, BotHeartbeat, Direction, IUserInfoRuntime } from '@/interfaces';
 import { formatCurrency, formatDurationMinutes } from '@/utils';
-import { AlertTriangle, ArrowLeft, ExternalLink, Key, Receipt, RefreshCw, ShieldCheck, Sliders, Lock, CheckCircle2, XCircle, Calendar, Filter, Clock, Radio, TrendingUp, Percent, Layers, InfinityIcon } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ExternalLink, Key, Receipt, RefreshCw, ShieldCheck, Sliders, Lock, CheckCircle2, XCircle, Calendar, Filter, Clock, Radio, TrendingUp, Percent, Layers, InfinityIcon, Check, Copy, Wallet } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import Footer from './Footer';
 import { server } from '@/app/actions/server.actions';
 import clsx from 'clsx';
@@ -35,6 +35,8 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
 }) => {
     const [loading, setLoading] = useState(false);
     const [heartbeat, setHeartbeat] = useState<BotHeartbeat | undefined>(undefined);
+    const [copiedAddress, setCopiedAddress] = useState(false);
+    const [depositAddress, setDepositAddress] = useState('');
     const [temporaryDates, setTemporaryDates] = useState({
         from: getIsoDateOffset(6),
         to: getIsoDateOffset(0),
@@ -83,8 +85,45 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
         }
     }
 
+    const handleCopyDepositAddress = useCallback(async () => {
+        const text = depositAddress;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+            }
+            setCopiedAddress(true);
+            setTimeout(() => setCopiedAddress(false), 2000);
+        } catch {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            setCopiedAddress(true);
+            setTimeout(() => setCopiedAddress(false), 2000);
+        }
+    }, []);
+
+    const fetchAddress = async () => {
+        const address = await server<string>({ request: "getAddress", targetBot: userObj.BotID });
+        setDepositAddress(address);
+    }
+
     useEffect(() => {
         fetchHeartbeat();
+        fetchAddress();
     }, [userObj])
 
     useEffect(() => {
@@ -288,6 +327,50 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                             </span>
                         </div>
                     </div>
+
+                    {/* Default USDT Deposit Address */}
+                    <div className="bg-[#09090b] border border-[#27272a] rounded-md p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[10px] text-zinc-400 uppercase font-semibold flex items-center gap-1.5">
+                                    <Wallet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                    Default USDT Deposit Address
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded text-[9.5px] font-bold uppercase bg-amber-950/60 text-amber-300 border border-amber-800/70">
+                                    TRON (TRC20)
+                                </span>
+                            </div>
+                            <div className="text-xs sm:text-[13px] font-mono text-zinc-100 select-all break-all">
+                                {depositAddress}
+                            </div>
+                            <p className="text-[10px] text-zinc-500">
+                                Send only USDT via TRX (TRC20). Sending other assets or networks may result in loss of funds.
+                            </p>
+                        </div>
+                        {depositAddress.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={handleCopyDepositAddress}
+                                className={`px-3 py-1.5 rounded border text-xs font-mono font-semibold flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer ${copiedAddress
+                                    ? 'bg-emerald-950/70 border-emerald-600/80 text-emerald-300'
+                                    : 'bg-zinc-900 hover:bg-zinc-800 border-[#27272a] text-zinc-200'
+                                    }`}
+                                aria-label="Copy default USDT deposit address"
+                            >
+                                {copiedAddress ? (
+                                    <>
+                                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                        <span>Copied!</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Copy className="w-3.5 h-3.5 text-zinc-400" />
+                                        <span>Copy Address</span>
+                                    </>
+                                )}
+                            </button>
+                        )}
+                    </div>
                 </section>
 
                 {/* Period Filter Bar */}
@@ -431,7 +514,7 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
                                 <span>Live Active Positions ({heartbeat.ActiveTrades.length})</span>
                             </div>
                             <span className="text-[11px] text-zinc-400">
-                                Invested: {formatCurrency(heartbeat.ActiveTrades.reduce((acc, trade) => acc + trade.isoWallet, 0) ?? 0, 2)}
+                                Invested: {formatCurrency(heartbeat.ActiveTrades.reduce((acc, trade) => acc + trade.isoWallet, 0) ?? 0, 2)}<small> USDT</small>
                             </span>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
