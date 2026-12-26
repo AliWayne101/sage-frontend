@@ -85,7 +85,7 @@ const LogTerminal = ({ logs, onClear }: LogTerminalProps) => {
 
                 {/* Filter Tags & Controls */}
                 <div className="flex items-center gap-1.5 flex-wrap">
-                    {(['ALL', 'ORDERS', 'SYSTEM', 'ERRORS']).map((tag) => {
+                    {(['ALL', 'ORDER', 'SYSTEM', 'ERROR']).map((tag) => {
                         const isActive = activeFilter === tag;
                         return (
                             <button
