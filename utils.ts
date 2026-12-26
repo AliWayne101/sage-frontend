@@ -471,6 +471,7 @@ export const ComputeAnalytics = (trades: ITrades[], transactions: ITransaction[]
     let worstMaxAdverseMovePercent = 0;
     let longWins = 0;
     let shortWins = 0;
+    let totalNotionalVolume = 0;
 
     const breakdown: { long: sideBreakdownAnalticsSummary; short: sideBreakdownAnalticsSummary } = {
         long: { investedMargin: 0, netProfit: 0, tradesCount: 0, winRate: 0, label: "" },
@@ -491,13 +492,16 @@ export const ComputeAnalytics = (trades: ITrades[], transactions: ITransaction[]
         const isWin = trade.realizedProfit > 0;
         const isLoss = trade.realizedProfit < 0;
 
+        totalNotionalVolume += trade.notional;
+
         if (isLoss) {
             totalLoss += trade.realizedProfit;
             losingTrades++;
         } else if (isWin) {
-            totalProfit += (trade.realizedProfit - trade.commission);
+            let netProfit = trade.realizedProfit - trade.commission;
+            totalProfit += netProfit;
             winningTrades++;
-            netOverallBotProfit += (trade.realizedProfit - trade.serviceFee - trade.commission);
+            netOverallBotProfit += (netProfit - trade.serviceFee);
             totalSageFee += trade.serviceFee;
         }
 
@@ -588,7 +592,7 @@ export const ComputeAnalytics = (trades: ITrades[], transactions: ITransaction[]
         operatorNetAfterFee: netOverallBotProfit,
         profitFactor: absLoss === 0 ? (totalProfit > 0 ? null : 0) : totalProfit / absLoss,
         reinvestmentMultiple: 0,
-        totalNotionalVolume: 0,
+        totalNotionalVolume: totalNotionalVolume,
         totalCommission,
         totalGrossProfit: totalNetProfit + totalCommission,
         totalInvestedMargin,

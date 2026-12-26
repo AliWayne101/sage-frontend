@@ -542,7 +542,7 @@ const PerformancePage = () => {
                         </div>
                         <div className="text-[10px] text-zinc-500 flex items-center justify-between gap-1">
                             <span>Gross: {formatCurrency(summary?.totalGrossProfit ?? 0, 0)}<small> USDT</small></span>
-                            <span>Comm: -{formatCurrency(summary?.totalCommission ?? 0, 2)}<small> USDT</small></span>
+                            {/* <span>Comm: -{formatCurrency(summary?.totalCommission ?? 0, 2)}<small> USDT</small></span> */}
                         </div>
                     </div>
 
@@ -626,8 +626,8 @@ const PerformancePage = () => {
                     <CustomLineChart
                         title="Cumulative Net Profit Curve"
                         description="Running trading net profit (gross minus exchange commissions) across selected bots"
-                        overviewTitle="Net Profit:"
-                        overviewData={`${(summary?.totalNetProfit ?? 0) >= 0 ? '+' : ''}${formatCurrency(summary?.totalNetProfit ?? 0, 2)} USDT`}
+                        overviewTitle="Net:"
+                        overviewData={`${(summary?.operatorNetAfterFee ?? 0) >= 0 ? '+' : ''}${formatCurrency(summary?.operatorNetAfterFee ?? 0, 2)} USDT`}
                         data={profileAnalytics?.cumulativePnlData ?? []}
                         valueLabel="Net Profit"
                         valueFormatter={(val) => `${val >= 0 ? '+' : ''}$${formatCurrency(val, 2)}`}
@@ -927,7 +927,7 @@ const PerformancePage = () => {
                                                     <div
                                                         className={`text-sm font-bold tabular-nums ${position.unrealizedPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}
                                                     >
-                                                        {position.unrealizedPnl >= 0 ? '+' : ''}{formatCurrency(position.unrealizedPnl, 2)}
+                                                        {position.unrealizedPnl >= 0 ? '+' : ''}{formatCurrency(position.unrealizedPnl, 2)}<small> USDT</small>
                                                     </div>
                                                     <div
                                                         className={`text-[10px] font-semibold ${position.roe >= 0 ? 'text-emerald-400/90' : 'text-rose-400/90'}`}
