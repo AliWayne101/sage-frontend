@@ -117,7 +117,9 @@ const UserProfile = ({ userObj, onApplyDates, summary, targetDates, chartData, e
     }, []);
 
     const fetchAddress = async () => {
-        const address = await server<string>({ request: "getAddress", targetBot: userObj.BotID });
+        const address = await server<string>({ request: "getAddress" });
+        console.log("Address");
+        console.log(address);
         setDepositAddress(address);
     }
 
